@@ -1,0 +1,1 @@
+("9.3" tarm64osx ("080cdb82c1f68321c45255c32c22d25282955539" . "770d41186ceb2d9c9ad42952b9c4bf481077ec13") (collects #"pricing" #"main.rhm") (collects #"pricing" #"main.rkt") (collects #"racket" #"base.rkt") (collects #"racket" #"runtime-config.rkt") (collects #"rhombus" #"runtime-config.rkt"))
