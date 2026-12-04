@@ -1,0 +1,5 @@
+#lang tally
+
+// A person and a category may not share a name.
+person Sam
+category Sam

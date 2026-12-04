@@ -1,0 +1,6 @@
+#lang tally
+
+category Groceries
+category Dining
+category Rent
+category Dining

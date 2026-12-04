@@ -1,0 +1,3 @@
+#lang tally
+
+account brokerage: investment

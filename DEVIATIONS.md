@@ -1,0 +1,54 @@
+# Deviations from the approved proposal
+
+The approved proposal is `docs/approved-proposal.md`. Each entry says
+what changed and why.
+
+## Syntax
+- **Shrubbery notation instead of the proposal's C-like syntax.** The
+  final assignment asks us to avoid ad hoc textual syntaxes; Tally
+  programs are `#lang tally` modules in Rhombus's Shrubbery notation.
+- **No accounting parentheses for negative numbers.** The proposal's
+  "Notations" section suggested `(40.00)` for negatives. In Shrubbery,
+  `(40.00)` is just a parenthesized `40.00`. Instead, the sign
+  convention is explicit: money leaving the user is positive, money
+  coming in is negative.
+
+## Data
+- **One fixed transaction record instead of user-declared schemas.** The
+  proposal declared schemas (`new Purchases(Date, Merchant, Amount,
+  Memo)`). Every transaction now has the same fields (date, merchant,
+  amount, memo, account, optional id), so the Z3 encoding of rules is
+  fixed and the dedup-key check can still catch misspelled fields.
+- **Bank formats are a library, not part of the language.** CSV loading
+  goes through one generic form, `load "file" using <format>`, plus a
+  generic `csv` format with a column mapping. Chase, Capital One and
+  Venmo are definitions in a standard-library module.
+
+## Semantics
+- **String matching is case-insensitive.** Bank exports are mostly
+  uppercase; fields and literals are both normalized to uppercase.
+- **Static checks run at compile time.** Overlapping rules, bad dedup
+  keys and impossible splits stop `raco make`, with the error at the
+  source location (as in Liquid Shplait), rather than only when the
+  program runs.
+- **Dedup is by key.** The proposal's `NOT EQUAL` examples are replaced
+  by a declared key: records equal on all key fields are duplicates.
+  Dedup is scoped to one account, across all files loaded into it.
+- **Splits and reimbursements are explicit.** The proposal's
+  by-merchant split is replaced by `split` (identifies exactly one
+  charge, declares shares) and `settle` (links a specific reimbursement,
+  by Venmo ID or by predicate, to one share). A share may be settled in
+  several instalments; their total may not exceed the share.
+- **Transfers are a built-in category.** Card payments and other moves
+  between the user's own accounts are classified by `transfer` rules,
+  which take part in the overlap check with category rules.
+- **Names share one namespace.** Accounts, people and categories may not
+  reuse each other's names (so a name means one thing everywhere).
+
+## Added
+- Negative category spending in a period is a warning.
+- Spending limits are explicit, per-program properties.
+- Paycheck windows are event-defined (between matching deposits), not
+  calendar dates.
+- A Lean 4 model of the core, with proofs of rule exclusivity and
+  effective-amount bounds (planned).

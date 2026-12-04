@@ -1,0 +1,13 @@
+#lang tally
+
+// Accounts, people and categories: the declarations stage 1 supports.
+
+account chase_card: credit
+account checking: checking
+account savings: savings
+
+person Sam
+person Alex
+
+category Groceries
+category Dining

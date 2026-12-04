@@ -1,0 +1,39 @@
+#lang rhombus
+
+// Static checks. They run at compile time, from main.rkt's
+// #%module-begin, after every declaration in the module is parsed. The
+// first failure raises a syntax error at the offending declaration.
+
+import:
+  "ast.rhm" open
+  "errors.rkt" open
+
+export:
+  check_program
+
+fun kind_word(d :: Decl) :: String:
+  match d
+  | _ :: AccountDecl: "an account"
+  | _ :: PersonDecl: "a person"
+  | _ :: CategoryDecl: "a category"
+
+// Accounts, people and categories share one namespace, so a name means
+// one thing everywhere in a program. Built-in categories are reserved.
+fun check_unique_names(decls :: List):
+  for values(seen :: Map = {}):
+    each d: decls
+    when builtin_categories.contains(d.name)
+    | static_error("`" +& d.name +& "` is a built-in category and cannot be declared",
+                   d.at)
+    match seen.get(d.name, #false)
+    | prev :: Decl:
+        static_error("`" +& d.name +& "` is already declared as " +& kind_word(prev)
+                       +& " at line " +& line_of(prev.at),
+                     d.at)
+    | ~else:
+        seen ++ { d.name: d }
+  #void
+
+fun check_program(decls :: List):
+  check_unique_names(decls)
+  #void

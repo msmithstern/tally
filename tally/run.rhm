@@ -1,0 +1,23 @@
+#lang rhombus
+
+// Running a Tally program. The module's syntax is parsed again at run
+// time (the static checks already passed at compile time).
+
+import:
+  "ast.rhm" open
+  "front.rhm" open
+
+export:
+  run_program
+
+fun count(n :: Int, one :: String, many :: String) :: String:
+  n +& " " +& (if n == 1 | one | many)
+
+fun run_program(body):
+  let decls = parse_program(body)
+  let accounts = decls.filter(~keep: fun (d): d is_a AccountDecl).length()
+  let people = decls.filter(~keep: fun (d): d is_a PersonDecl).length()
+  let categories = decls.filter(~keep: fun (d): d is_a CategoryDecl).length()
+  println("Tally program: " +& count(accounts, "account", "accounts") +& ", "
+            +& count(people, "person", "people") +& ", "
+            +& count(categories, "category", "categories"))

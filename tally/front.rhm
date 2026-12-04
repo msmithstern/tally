@@ -1,0 +1,72 @@
+#lang rhombus
+
+// The front end: from the Shrubbery groups of a `#lang tally` module to
+// a list of declarations (ast.rhm).
+//
+// It runs at compile time (from main.rkt's #%module-begin) and again at
+// run time (run.rhm), on the same syntax. Syntax patterns here match
+// keywords and operators by name, so `category` or `==` in a program
+// matches the same word in a pattern.
+
+import:
+  "ast.rhm" open
+  "errors.rkt" open
+
+export:
+  parse_program
+  form_names
+
+// Every declaration form the language has (so far), for error messages.
+def form_names = ["account", "person", "category"]
+
+fun name_of(id :: Syntax) :: String:
+  to_string(id.unwrap())
+
+// The groups of a module body. An empty module has none.
+fun groups_of(body) :: List:
+  if body is_a Syntax
+  | body.unwrap_sequence()
+  | []
+
+fun parse_program(body) :: List:
+  for List (g: groups_of(body)):
+    parse_decl(g)
+
+// The first term of a group, for pointing at it.
+fun head_of(g :: Syntax) :: Syntax:
+  g.unwrap_group()[0]
+
+fun parse_decl(g :: Syntax):
+  match g
+  | 'account $(name :: Identifier): $(kind :: Identifier)':
+      let k = name_of(kind)
+      unless account_kinds.contains(k)
+      | static_error("unknown account type `" +& k
+                       +& "`; expected credit, checking or savings",
+                     kind)
+      AccountDecl(name_of(name), name, k)
+  | 'person $(name :: Identifier)':
+      PersonDecl(name_of(name), name)
+  | 'category $(name :: Identifier)':
+      CategoryDecl(name_of(name), name)
+  | ~else:
+      malformed(g)
+
+fun usage(form :: String) :: String:
+  match form
+  | "account": "account <name>: credit | checking | savings"
+  | "person": "person <Name>"
+  | "category": "category <Name>"
+
+fun malformed(g :: Syntax):
+  let head = head_of(g)
+  let word = if head is_a Identifier | name_of(head) | #false
+  cond
+  | word && form_names.contains(word):
+      static_error("malformed " +& word +& " declaration; expected `"
+                     +& usage(word) +& "`",
+                   head)
+  | word:
+      static_error("unknown declaration `" +& word +& "`", head)
+  | ~else:
+      static_error("expected a declaration such as `category <Name>`", head)

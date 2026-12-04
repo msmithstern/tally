@@ -1,0 +1,28 @@
+#lang rhombus
+
+// The abstract syntax of a Tally program. Every declaration keeps the
+// syntax object it came from (`at`), so errors can point at it.
+
+export:
+  Decl AccountDecl PersonDecl CategoryDecl
+  account_kinds builtin_categories
+
+class Decl(name :: String, at :: Syntax):
+  nonfinal
+
+// `account <name>: <kind>`
+class AccountDecl(kind :: String):
+  extends Decl
+
+// `person <Name>`
+class PersonDecl():
+  extends Decl
+
+// `category <Name>`
+class CategoryDecl():
+  extends Decl
+
+def account_kinds = ["credit", "checking", "savings"]
+
+// Categories that every program has. Users may not declare them.
+def builtin_categories = ["Transfer"]

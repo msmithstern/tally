@@ -1,0 +1,2 @@
+bad_account_type.rhm:3:19:
+unknown account type `investment`; expected credit, checking or savings

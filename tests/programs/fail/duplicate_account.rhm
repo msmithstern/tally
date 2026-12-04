@@ -1,0 +1,5 @@
+#lang tally
+
+account chase_card: credit
+account checking: checking
+account checking: savings

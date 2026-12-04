@@ -1,1 +1,5 @@
 private/
+out/
+compiled/
+*~
+.DS_Store
