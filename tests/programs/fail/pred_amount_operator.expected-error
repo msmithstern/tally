@@ -1,0 +1,1 @@
+pred_amount_operator.rhm:14:15: `amount` is compared with ==, <, <=, > or >=

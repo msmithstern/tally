@@ -1,0 +1,15 @@
+#lang tally
+
+// A date that does not exist.
+
+account card: credit
+account checking: checking
+account savings: savings
+person Sam
+category Groceries
+category Shopping
+category Bills
+
+rule nov:
+  when: date > "2026-11-31"
+  then: Shopping

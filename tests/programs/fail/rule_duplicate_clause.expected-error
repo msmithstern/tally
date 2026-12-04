@@ -1,0 +1,1 @@
+rule_duplicate_clause.rhm:15:2: `when:` is given twice

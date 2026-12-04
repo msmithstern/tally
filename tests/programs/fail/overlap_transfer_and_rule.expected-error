@@ -1,0 +1,1 @@
+overlap_transfer_and_rule.rhm:16:9: rule `bills` (line 13) and transfer rule `card_payment` both match a transaction with

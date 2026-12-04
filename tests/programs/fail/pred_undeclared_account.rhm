@@ -1,0 +1,15 @@
+#lang tally
+
+// An undeclared account in a condition.
+
+account card: credit
+account checking: checking
+account savings: savings
+person Sam
+category Groceries
+category Shopping
+category Bills
+
+rule card:
+  when: account == amex && amount > 0.00
+  then: Shopping

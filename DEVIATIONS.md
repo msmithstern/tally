@@ -51,7 +51,13 @@ what changed and why.
   several instalments; their total may not exceed the share.
 - **Transfers are a built-in category.** Card payments and other moves
   between the user's own accounts are classified by `transfer` rules,
-  which take part in the overlap check with category rules.
+  which take part in the overlap check with category rules. Rows a bank
+  export itself marks as transfers (Chase card payments, Venmo
+  cash-outs) are Transfer without a rule.
+- **Overlapping rules are an error, not resolved by order.** No
+  transaction may match two rules; Z3 checks every pair at compile time.
+  When Z3 cannot decide a pair, compiling warns, and a transaction that
+  matches both is an error when the program runs.
 - **Names share one namespace.** Accounts, people and categories may not
   reuse each other's names (so a name means one thing everywhere).
 

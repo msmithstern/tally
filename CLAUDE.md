@@ -37,6 +37,8 @@ tally/                 the collection, installed as package "tally" (--link)
   txn.rhm              Transaction record, Row/Source/Columns, Format interface
   csv.rkt values.rkt   CSV reader; money (cents) and dates (day numbers)
   csv_format.rhm       the generic `format` (column mapping), core
+  pred.rhm             conditions: AST, parser, evaluator
+  overlap.rhm          Z3 encoding + pairwise overlap check (modeled on the Pricing verifier)
   formats.rhm          standard library: chase, capital_one, venmo (NOT core)
   errors.rkt           static_error / run_error / data_error / warn
 tests/
@@ -123,11 +125,20 @@ export report monthly to "out/monthly.csv"
   ```
   Date patterns: `MM/DD/YYYY`, `MM/DD/YY` (20YY), `YYYY-MM-DD`, `YYYY-MM-DDThh:mm:ss` (time ignored). `using X` looks up the program's formats first, then the standard library.
 - Inline data: `transactions <name> into <account>:` followed by `txn(date: "YYYY-MM-DD", merchant: "...", amount: 0.00, memo: "...", id: "...")` lines (memo, id optional). Checked at compile time. Block names are unique among `transactions` blocks; format names among formats (separate from the account/person/category namespace).
-- Until reports exist, running a program prints its ledger (date, account, amount, `T` for source-marked transfers, merchant, memo). Account numbers are never printed; the test harness checks this.
+- Until reports exist, running a program prints its ledger (date, account, amount, category or `-`, merchant, memo). Account numbers are never printed; the test harness checks this.
 
 ### Predicate language (shared by `rule`, `transfer`, split `charge:`, `settle`)
 - Atoms: `merchant`/`memo`/`id` with `==`, `contains`, `starts_with`; `amount` and `date` with `== < <= > >=`; `account == <name>`; `account is credit|checking|savings`.
-- Combinators: `&&`, `||`, `!`, parentheses. No arbitrary code.
+- Combinators: `&&`, `||`, `!`, parentheses. No arbitrary code. `!` binds tighter than `&&`, which binds tighter than `||` (implemented in `tally/pred.rhm`, stage 3).
+- A transaction without an id matches no `id` atom (so `!(id == "...")` holds for it).
+- `rule <name>:` takes `when:` and `then: <Category>` (either order); `transfer <name>:` takes only `when:`. `then: Transfer` is an error (use `transfer`). Rule names (category and transfer together) are unique, in their own namespace.
+
+### Rules: decided 2026-12-04 (stage 3)
+- Rows the source marks as transfers (Chase Payment, Venmo Standard Transfer) are Transfer; rules are not applied to them.
+- Every pair of rules is checked: category vs category, transfer vs category, transfer vs transfer.
+- Z3 not found at compile time (with 2+ rules): static error saying how to install it or set `TALLY_Z3`. Programs with fewer than 2 rules never run Z3. Expansion sandbox forbids subprocesses (DrRacket background expansion): the check is skipped silently.
+- Z3 `unknown` after the seed retries, or a timeout (10 s per pair): compile-time warning that the overlap could not be ruled out. At run time, a transaction matching two rules is then an error.
+- Overlap witnesses: Z3's strings are made into real keys (characters that uppercasing would change are replaced by one that appears in no literal of the two rules), replayed through `eval_pred`, then reported with only the fields the two rules mention.
 
 ## Data
 
@@ -251,6 +262,12 @@ Implemented in stages 1–2 (each has a test in `tests/programs/{fail,runfail,pa
 - Static: duplicate/reserved names; unknown declaration; malformed forms; loading into an undeclared or non-account name; unknown format; keyed/single load form mismatch; bad, repeated (message never repeats the key) or unmapped-to-account keys; inline transactions with bad dates, more than 2 decimals, non-literal values, unknown/missing/repeated fields; `format` declarations with unknown/missing/repeated fields, unsupported date patterns, `as` or `negated` on the wrong field; duplicate format or transactions names.
 - Dynamic (data errors are `file:line: message`, no stack trace): missing data file (at the `load`); missing header column; bad amount/date in a file; malformed CSV quoting; unmapped Capital One account (number not printed); Capital One Transaction Type not Debit/Credit or signed amount.
 - Warning: Venmo row with an unknown Type or unexpected Status (not counted).
+
+Implemented in stage 3:
+- Static: overlapping rules (Z3, any two rules, with an example transaction); Z3 not found; undeclared/non-category `then:`; `then: Transfer`; missing/repeated/unknown rule clauses; `then:` on a transfer; duplicate rule names; conditions with unknown fields, wrong operators, wrong literal types, more than 2 decimals, invalid dates, undeclared or non-account names, unknown account kinds, leftover or missing terms.
+- Warning (compile time): Z3 could not rule out an overlap.
+- Dynamic: a transaction matching two rules (only possible after that warning).
+- Test hooks: `tests/programs/X.env` sets environment variables for one program; `tests/fixtures/fake-z3-unknown` is a z3 that always answers unknown.
 
 Static (compile-time) errors:
 - Overlapping rules (Z3)

@@ -17,13 +17,15 @@ import:
   "txn.rhm" open
   "values.rkt" open
   "errors.rkt" open
+  "pred.rhm" open
 
 export:
   parse_program
   form_names
 
 // Every form the language has (so far), for error messages.
-def form_names = ["account", "person", "category", "load", "transactions", "format"]
+def form_names = ["account", "person", "category", "load", "transactions", "format",
+                  "rule", "transfer"]
 
 fun name_of(id :: Syntax) :: String:
   to_string(id.unwrap())
@@ -66,6 +68,10 @@ fun parse_form(g :: Syntax):
                for List (tx: [t, ...]): parse_txn(tx, name_of(acct)))
   | 'format $(name :: Identifier): $(fld :: Group); ...':
       parse_format(name, [fld, ...])
+  | 'rule $(name :: Identifier): $(clause :: Group); ...':
+      parse_rule(name, [clause, ...], #false)
+  | 'transfer $(name :: Identifier): $(clause :: Group); ...':
+      parse_rule(name, [clause, ...], #true)
   | ~else:
       malformed(g)
 
@@ -184,6 +190,37 @@ fun parse_field(l :: Syntax) :: values(Syntax, FieldSpec):
   | ~else:
       static_error("expected a line like `merchant: column \"Description\"`", head_of(l))
 
+// ----------------------------------------------------------- rules
+
+// `rule <name>:` takes `when:` and `then:` (each once, in either order);
+// `transfer <name>:` takes only `when:`.
+fun parse_rule(name :: Syntax, clauses :: List, transfer :: Boolean) :: RuleDecl:
+  let what = if transfer | "transfer" | "rule"
+  let found :: Map:
+    for values(seen :: Map = {}) (c: clauses):
+      let (key, value):
+        match c
+        | 'when: $(p :: Group)': values("when", p)
+        | 'then: $(cat :: Identifier)': values("then", cat)
+        | ~else:
+            static_error(if transfer
+                         | "expected `when: <condition>`"
+                         | "expected `when: <condition>` or `then: <Category>`",
+                         head_of(c))
+      when transfer && key == "then"
+      | static_error("a transfer rule has no `then:`; its category is Transfer", head_of(c))
+      when seen.has_key(key)
+      | static_error("`" +& key +& ":` is given twice", head_of(c))
+      seen ++ { key: value }
+  unless found.has_key("when")
+  | static_error(what +& " `" +& name_of(name) +& "` has no `when:`", name)
+  unless transfer || found.has_key("then")
+  | static_error("rule `" +& name_of(name) +& "` has no `then:`", name)
+  let pred = parse_pred(found["when"])
+  if transfer
+  | RuleDecl(name_of(name), name, pred, "Transfer", #false, #true)
+  | RuleDecl(name_of(name), name, pred, name_of(found["then"]), found["then"], #false)
+
 // -------------------------------------------------- malformed forms
 
 // What a form should look like (with its own backquotes).
@@ -195,6 +232,8 @@ fun usage(form :: String) :: String:
   | "load": "`load \"<file>\" using <format> into <account>`, or `load \"<file>\" using <format>:` followed by `\"<key>\" into <account>` lines"
   | "transactions": "`transactions <name> into <account>:` followed by `txn(...)` lines"
   | "format": "`format <name>:` followed by `<field>: column \"<Column>\"` lines"
+  | "rule": "`rule <name>:` followed by `when: <condition>` and `then: <Category>`"
+  | "transfer": "`transfer <name>:` followed by `when: <condition>`"
 
 fun malformed(g :: Syntax):
   let head = head_of(g)

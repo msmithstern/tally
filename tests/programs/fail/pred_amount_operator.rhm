@@ -1,0 +1,15 @@
+#lang tally
+
+// `contains` on amount.
+
+account card: credit
+account checking: checking
+account savings: savings
+person Sam
+category Groceries
+category Shopping
+category Bills
+
+rule big:
+  when: amount contains 100
+  then: Shopping

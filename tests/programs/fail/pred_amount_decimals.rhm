@@ -1,0 +1,15 @@
+#lang tally
+
+// An amount with three decimal places.
+
+account card: credit
+account checking: checking
+account savings: savings
+person Sam
+category Groceries
+category Shopping
+category Bills
+
+rule big:
+  when: amount > 100.005
+  then: Shopping

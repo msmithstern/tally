@@ -1,0 +1,20 @@
+#lang tally
+
+// If Z3 could not rule out an overlap (here a fake z3 always answers
+// "unknown"), a transaction that matches two rules is an error when the
+// program runs.
+
+account checking: checking
+category Groceries
+category Dining
+
+rule groceries:
+  when: merchant contains "JOE"
+  then: Groceries
+
+rule dining:
+  when: merchant contains "PIZZA"
+  then: Dining
+
+transactions extra into checking:
+  txn(date: "2026-11-05", merchant: "Joe's Pizza", amount: 12.00)

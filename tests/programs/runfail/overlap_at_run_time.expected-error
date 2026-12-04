@@ -1,0 +1,2 @@
+overlap_at_run_time.rhm:15:5: rules `groceries` and `dining` both match the transaction at 
+overlap_at_run_time.rhm:20:2 (Joe's Pizza, 12.00)

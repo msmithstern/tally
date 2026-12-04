@@ -1,0 +1,17 @@
+#lang tally
+
+// Checking rules for overlaps needs Z3. If it cannot be found, compiling
+// fails and says how to install it. (z3_missing.env sets TALLY_Z3 to a
+// path that does not exist.)
+
+account checking: checking
+category Groceries
+category Dining
+
+rule groceries:
+  when: merchant starts_with "TRADER JOE"
+  then: Groceries
+
+rule dining:
+  when: merchant starts_with "AL FORNO"
+  then: Dining

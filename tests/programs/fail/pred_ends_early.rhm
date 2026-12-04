@@ -1,0 +1,15 @@
+#lang tally
+
+// A condition that stops after `&&`.
+
+account card: credit
+account checking: checking
+account savings: savings
+person Sam
+category Groceries
+category Shopping
+category Bills
+
+rule groceries:
+  when: merchant contains "TRADER JOE" &&
+  then: Groceries

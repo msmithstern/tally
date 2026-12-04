@@ -1,0 +1,18 @@
+#lang tally
+
+// Date ranges that share a day.
+
+account card: credit
+account checking: checking
+account savings: savings
+person Sam
+category Groceries
+category Shopping
+category Bills
+
+rule early:
+  when: date <= "2026-11-15" && account == card
+  then: Bills
+rule late:
+  when: date >= "2026-11-15" && account == card
+  then: Shopping

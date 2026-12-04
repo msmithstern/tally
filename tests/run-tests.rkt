@@ -7,14 +7,19 @@
 ;;                                 without error; if X.expected exists,
 ;;                                 stdout must equal it. Its stderr must
 ;;                                 be empty, unless X.expected-warnings
-;;                                 exists: then stderr must contain every
-;;                                 non-empty line of it
+;;                                 exists: then stderr (compiling and
+;;                                 running) must contain every non-empty
+;;                                 line of it
 ;;   tests/programs/fail/X.rhm     `raco make` must FAIL, and its error
 ;;                                 output must contain every non-empty
 ;;                                 line of X.expected-error
 ;;   tests/programs/runfail/X.rhm  must compile, then FAIL when run, and
 ;;                                 its error output must contain every
 ;;                                 non-empty line of X.expected-error
+;;
+;; A program X.rhm may have an X.env file of NAME=VALUE lines, set while
+;; compiling and running it; `$TESTS` in a value is this directory (used
+;; to point TALLY_Z3 at a fake z3 in tests/fixtures).
 ;;
 ;; No program's output may contain the synthetic data's account numbers
 ;; (Tally never prints them).
@@ -34,14 +39,44 @@
 (define racket (beside-racket "racket"))
 (define raco (beside-racket "raco"))
 
+;; The environment for a program: X.env's settings, if any.
+(define (env-for f)
+  (define env (environment-variables-copy (current-environment-variables)))
+  (define file (path-replace-extension f #".env"))
+  (when (file-exists? file)
+    (for ([line (in-list (file->lines file))]
+          #:when (regexp-match? #rx"=" line))
+      (define m (regexp-match #rx"^([^=]+)=(.*)$" line))
+      (environment-variables-set!
+       env (string->bytes/utf-8 (cadr m))
+       (string->bytes/utf-8
+        (string-replace (caddr m) "$TESTS" (path->string (simplify-path here)))))))
+  env)
+
 ;; -> (values ok? stdout stderr)
-(define (run exe . args)
+(define (run/env env exe . args)
   (define out (open-output-string))
   (define err (open-output-string))
   (define ok?
-    (parameterize ([current-output-port out] [current-error-port err])
+    (parameterize ([current-output-port out] [current-error-port err]
+                   [current-environment-variables env])
       (apply system* exe args)))
   (values ok? (get-output-string out) (get-output-string err)))
+
+(define (run exe . args)
+  (apply run/env (current-environment-variables) exe args))
+
+;; Compile or run program f in its environment. Compiling always starts
+;; fresh: static checks (and their warnings) depend on the environment
+;; (e.g. TALLY_Z3), which raco make's dependency tracking does not see.
+(define (make-program f)
+  (define-values (dir name _d) (split-path f))
+  (define base (path->string (path-replace-extension name #"")))
+  (for ([ext (in-list '("_rhm.zo" "_rhm.dep"))])
+    (define c (build-path dir "compiled" (string-append base ext)))
+    (when (file-exists? c) (delete-file c)))
+  (run/env (env-for f) raco "make" (path->string f)))
+(define (run-program f) (run/env (env-for f) racket (path->string f)))
 
 (define (files-in dir . exts)
   (define d (build-path here dir))
@@ -93,11 +128,12 @@
 ;; ----- programs that must work -----
 (for ([f (in-list (files-in "programs/pass" #".rhm"))])
   (define name (short f))
-  (define-values (made? _o make-err) (run raco "make" (path->string f)))
+  (define-values (made? _o make-err) (make-program f))
   (cond
     [(not made?) (fail! name (string-append "did not compile:\n" make-err))]
     [else
-     (define-values (ran? out err) (run racket (path->string f)))
+     (define-values (ran? out run-err) (run-program f))
+     (define err (string-append make-err run-err))
      (define expected-file (with-ext f #".expected"))
      (define warnings-file (with-ext f #".expected-warnings"))
      (cond
@@ -119,13 +155,13 @@
 (for ([f (in-list (files-in "programs/runfail" #".rhm"))])
   (define name (short f))
   (define expected-file (with-ext f #".expected-error"))
-  (define-values (made? _o make-err) (run raco "make" (path->string f)))
+  (define-values (made? _o make-err) (make-program f))
   (cond
     [(not made?) (fail! name (string-append "did not compile:\n" make-err))]
     [(not (file-exists? expected-file))
      (fail! name (format "missing ~a" (short expected-file)))]
     [else
-     (define-values (ran? out err) (run racket (path->string f)))
+     (define-values (ran? out err) (run-program f))
      (define text (string-append out err))
      (cond
        [ran? (fail! name "ran without error, but it should have failed")]
@@ -140,7 +176,7 @@
 (for ([f (in-list (files-in "programs/fail" #".rhm"))])
   (define name (short f))
   (define expected-file (with-ext f #".expected-error"))
-  (define-values (made? out err) (run raco "make" (path->string f)))
+  (define-values (made? out err) (make-program f))
   (cond
     [made? (fail! name "compiled, but it should have been rejected")]
     [(not (file-exists? expected-file))

@@ -1,0 +1,19 @@
+#lang tally
+
+// Two category rules that overlap: a merchant starting with TRADER JOE
+// also contains JOE'S, and can cost more than $20.
+
+account card: credit
+account checking: checking
+account savings: savings
+person Sam
+category Groceries
+category Shopping
+category Bills
+
+rule groceries:
+  when: merchant starts_with "trader joe" || merchant contains "WHOLEFDS"
+  then: Groceries
+rule shopping:
+  when: merchant contains "JOE'S" && amount > 20.00
+  then: Shopping

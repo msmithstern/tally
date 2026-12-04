@@ -1,0 +1,15 @@
+#lang tally
+
+// A transfer rule with `then:`.
+
+account card: credit
+account checking: checking
+account savings: savings
+person Sam
+category Groceries
+category Shopping
+category Bills
+
+transfer card:
+  when: merchant contains "EPAY"
+  then: Bills

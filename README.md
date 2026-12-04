@@ -27,6 +27,12 @@ checks) with `raco make program.rhm`.
   (`tally/formats.rhm`) or a program's own `format`, and inline
   `transactions`. Running a program prints its ledger. Sample data is in
   `data/synthetic/` (all fake).
+- Stage 3: categorization rules (`rule`) and transfer rules (`transfer`)
+  over a small condition language. Compiling checks every pair of rules
+  with Z3 and rejects any two that one transaction could match, with an
+  example transaction. If Z3 cannot decide a pair, compiling warns and
+  the program checks at run time instead. Programs with fewer than two
+  rules do not need Z3.
 
 See `CLAUDE.md` for the full plan and `DEVIATIONS.md` for differences
 from the approved proposal.

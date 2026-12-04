@@ -13,6 +13,7 @@ import:
   "csv.rkt" open
   "values.rkt" open
   "errors.rkt" open
+  "pred.rhm" open
 
 export:
   run_program
@@ -50,6 +51,25 @@ fun load_all(forms :: List, dir) :: List:
       | ~else: []
     t
 
+// ------------------------------------------------------ categories
+
+// A transaction's category: Transfer if its source marks it as one
+// (rules are not applied to it); else the category of the one rule that
+// matches it, or #false if none does. Two matching rules is an error:
+// the compile-time check rules that out, unless Z3 could not decide it.
+fun categorize(t :: Transaction, rules :: List, kind_of :: Map) :: maybe(String):
+  if t.transfer
+  | "Transfer"
+  | let hits = rules.filter(~keep: fun (r :: RuleDecl): eval_pred(r.pred, t, kind_of))
+    match hits
+    | []: #false
+    | [r :: RuleDecl]: r.category
+    | [a :: RuleDecl, b :: RuleDecl, & _]:
+        run_error("rules `" +& a.name +& "` and `" +& b.name
+                    +& "` both match the transaction at " +& t.origin
+                    +& " (" +& one_line(t.merchant) +& ", " +& format_cents(t.amount) +& ")",
+                  b.at)
+
 // ---------------------------------------------------------- ledger
 
 fun pad_right(s :: String, n :: Int) :: String:
@@ -63,9 +83,9 @@ fun pad_left(s :: String, n :: Int) :: String:
   String.make(math.max(0, n - s.length()), Char" ") ++ s
 
 // For now, running a program prints its ledger: every transaction,
-// by date, then account, then the order it was loaded in. `T` marks
-// transactions the source itself marks as transfers.
-fun print_ledger(txns :: List):
+// by date, then account, then the order it was loaded in, with its
+// category ("-" if none).
+fun print_ledger(txns :: List, category_of :: Function):
   let numbered = for List (t: txns, i: 0..): [t, i]
   let sorted = numbered.sort(fun ([a :: Transaction, i], [b :: Transaction, j]):
                                cond
@@ -73,12 +93,14 @@ fun print_ledger(txns :: List):
                                | a.account != b.account: a.account < b.account
                                | ~else: i < j)
   let width = for values(w = 0) (t: txns): math.max(w, t.account.length())
+  let cats = for Map (t: txns): values(t, category_of(t) || "-")
+  let cat_width = for values(w = 0) (t: txns): math.max(w, cats[t].length())
   println("Ledger: " +& count(txns.length(), "transaction", "transactions"))
   for (p: sorted):
     let t :: Transaction = p[0]
     println(day_to_iso(t.date) +& "  " +& pad_right(t.account, width)
               +& "  " +& pad_left(format_cents(t.amount), 9)
-              +& (if t.transfer | " T " | "   ") +& one_line(t.merchant)
+              +& "  " +& pad_right(cats[t], cat_width) +& "  " +& one_line(t.merchant)
               +& (if t.memo == "" | "" | " | " +& one_line(t.memo)))
 
 fun run_program(body, dir):
@@ -91,5 +113,9 @@ fun run_program(body, dir):
             +& count(categories, "category", "categories"))
   let txns = load_all(forms, dir)
   let has_data = for any (f: forms): f is_a LoadDecl || f is_a TxnsDecl
+  let rules = forms.filter(~keep: fun (f): f is_a RuleDecl)
+  let kind_of = for Map (f: forms):
+    keep_when f is_a AccountDecl
+    values(f.name, f.kind)
   when has_data
-  | print_ledger(txns)
+  | print_ledger(txns, fun (t): categorize(t, rules, kind_of))

@@ -5,10 +5,11 @@
 
 import:
   "txn.rhm" open
+  "pred.rhm" open
 
 export:
   Decl AccountDecl PersonDecl CategoryDecl
-  AccountRef LoadDecl KeyLine TxnsDecl FormatDecl FieldSpec
+  AccountRef LoadDecl KeyLine TxnsDecl FormatDecl FieldSpec RuleDecl
   account_kinds builtin_categories format_fields
 
 // Declarations of names. Accounts, people and categories share one
@@ -63,3 +64,13 @@ class FieldSpec(column :: String, shape :: maybe(String), negated :: Boolean, at
 
 // Transaction fields a `format` may map; the first three are required.
 def format_fields = ["date", "merchant", "amount", "memo", "id"]
+
+// `rule <name>:` with `when: <pred>` and `then: <Category>`, or
+// `transfer <name>:` with `when: <pred>` (category "Transfer",
+// `transfer` is #true, `category_at` is #false).
+class RuleDecl(name :: String,
+               at :: Syntax,
+               pred :: Pred,
+               category :: String,
+               category_at :: maybe(Syntax),
+               transfer :: Boolean)

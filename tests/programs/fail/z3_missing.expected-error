@@ -1,0 +1,2 @@
+z3_missing.rhm:15:5: tally: z3 was not found at TALLY_Z3=/nonexistent/z3
+brew install z3

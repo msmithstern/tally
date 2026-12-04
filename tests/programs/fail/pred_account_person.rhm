@@ -1,0 +1,15 @@
+#lang tally
+
+// A person used as an account in a condition.
+
+account card: credit
+account checking: checking
+account savings: savings
+person Sam
+category Groceries
+category Shopping
+category Bills
+
+rule sam:
+  when: account == Sam
+  then: Shopping

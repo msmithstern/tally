@@ -1,0 +1,15 @@
+#lang tally
+
+// A rule whose `then:` is a person.
+
+account card: credit
+account checking: checking
+account savings: savings
+person Sam
+category Groceries
+category Shopping
+category Bills
+
+rule sam:
+  when: merchant contains "SAM"
+  then: Sam

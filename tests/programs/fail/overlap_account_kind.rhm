@@ -1,0 +1,18 @@
+#lang tally
+
+// `account is checking` and `account == checking` can both hold.
+
+account card: credit
+account checking: checking
+account savings: savings
+person Sam
+category Groceries
+category Shopping
+category Bills
+
+rule bills:
+  when: account is checking && amount > 100.00
+  then: Bills
+rule shopping:
+  when: account == checking && memo == "store"
+  then: Shopping

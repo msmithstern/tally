@@ -1,6 +1,4 @@
 #lang tally
 
 category Groceries
-rule groceries:
-  when: merchant contains "TRADER JOE"
-  then: Groceries
+budget Groceries: 400.00

@@ -1,0 +1,1 @@
+rule_missing_when.rhm:13:5: rule `groceries` has no `when:`

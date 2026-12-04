@@ -1,0 +1,15 @@
+#lang tally
+
+// `account` compared with `contains`.
+
+account card: credit
+account checking: checking
+account savings: savings
+person Sam
+category Groceries
+category Shopping
+category Bills
+
+rule card:
+  when: account contains "card"
+  then: Shopping

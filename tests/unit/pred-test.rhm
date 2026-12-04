@@ -1,0 +1,108 @@
+#lang rhombus
+
+// Tests for conditions (tally/pred.rhm) and the overlap checker's
+// encoding (tally/overlap.rhm).
+
+import:
+  lib("tally/pred.rhm") open
+  lib("tally/overlap.rhm") open
+  lib("tally/ast.rhm") open
+  lib("tally/txn.rhm") open
+  lib("tally/values.rkt") open
+  lib("racket/base.rkt") as rkt
+
+fun day(s :: String) :: Int: parse_date(s, "YYYY-MM-DD")
+
+fun txn(~merchant: merchant :: String = "TRADER JOE'S #552",
+        ~memo: memo :: String = "",
+        ~amount: amount :: Int = 5420,
+        ~date: date :: String = "2026-11-28",
+        ~account: account :: String = "card",
+        ~id: id :: maybe(String) = #false) :: Transaction:
+  transaction(~date: day(date), ~merchant: merchant, ~memo: memo, ~amount: amount,
+              ~account: account, ~id: id, ~origin: "test")
+
+def kind_of = { "card": "credit", "checking": "checking", "venmo": "checking" }
+
+fun holds(p :: Syntax, t :: Transaction) :: Boolean:
+  eval_pred(parse_pred(p), t, kind_of)
+
+// ---------------------------------------------------------- parsing
+
+check parse_pred('merchant contains "trader joe"') ~is PText("merchant", "contains", "TRADER JOE")
+check parse_pred('amount < 5.00') ~is PNum("amount", "<", 500)
+check parse_pred('amount >= -40.10') ~is PNum("amount", ">=", -4010)
+check parse_pred('amount >= - 40.10') ~is PNum("amount", ">=", -4010)
+check parse_pred('date == "2026-11-03"') ~is PNum("date", "==", day("2026-11-03"))
+check parse_pred('account is savings') ~is PKind("savings")
+// ! binds tighter than &&, which binds tighter than ||.
+def A = PText("memo", "==", "A")
+def B = PText("memo", "==", "B")
+def C = PText("memo", "==", "C")
+def D = PText("memo", "==", "D")
+check parse_pred('memo == "A" || memo == "B" && !memo == "C"') ~is POr(A, PAnd(B, PNot(C)))
+check parse_pred('(memo == "A" || memo == "B") && memo == "C"') ~is PAnd(POr(A, B), C)
+check parse_pred('memo == "A" && memo == "B" && memo == "C" && memo == "D"') ~is PAnd(PAnd(PAnd(A, B), C), D)
+check parse_pred('memo == "A" || memo == "B" || memo == "C"') ~is POr(POr(A, B), C)
+check pred_fields(parse_pred('account == card && (amount > 1 || merchant == "X")')) ~is ["merchant", "amount", "account"]
+check (for List (a: account_refs(parse_pred('account == card || !(account == checking)'))): a.name) ~is ["card", "checking"]
+
+// --------------------------------------------------------- evaluation
+
+check holds('merchant starts_with "trader joe"', txn()) ~is #true
+check holds('merchant contains "JOE\'S"', txn()) ~is #true
+check holds('merchant == "TRADER JOE\'S"', txn()) ~is #false
+check holds('merchant contains "café"', txn(~merchant: "Café Luna")) ~is #true
+check holds('amount > 54.19 && amount <= 54.20', txn()) ~is #true
+check holds('amount < 0.00', txn(~amount: -100)) ~is #true
+check holds('date >= "2026-11-28" && date < "2026-11-29"', txn()) ~is #true
+check holds('account == card', txn()) ~is #true
+check holds('account is checking', txn(~account: "venmo")) ~is #true
+check holds('account is credit', txn(~account: "venmo")) ~is #false
+check holds('id == "0412398750918273641"', txn(~id: "0412398750918273641")) ~is #true
+// No id: an id condition is false, its negation true.
+check holds('id == "1"', txn()) ~is #false
+check holds('id starts_with ""', txn()) ~is #false
+check holds('!(id == "1")', txn()) ~is #true
+check holds('memo == ""', txn()) ~is #true
+
+// ---------------------------------------------------------- encoding
+
+def index = { "card": 0, "checking": 1, "venmo": 2 }
+def kinds = ["credit", "checking", "checking"]
+fun smt(p :: Syntax) :: String: pred_smt(parse_pred(p), index, kinds)
+
+check smt('merchant starts_with "trader joe"') ~is "(str.prefixof \"TRADER JOE\" merchant)"
+check smt('memo contains "JOE\'S \"BEST\""') ~is "(str.contains memo \"JOE'S \"\"BEST\"\"\")"
+check smt('merchant == "café"') ~is "(= merchant \"CAF\\u{c9}\")"
+check smt('id == "042"') ~is "(and has_id (= id \"042\"))"
+check smt('amount == 5.00 && date < "1970-01-02"') ~is "(and (= amount 500) (< date 1))"
+check smt('!(account == checking) || account is checking') ~is "(or (not (= account 1)) (or (= account 1) (= account 2)))"
+check smt('account is savings') ~is "false"
+check smt('account is credit') ~is "(= account 0)"
+
+// Z3 strings may contain lowercase letters; keys never do.
+check as_key("TRADER joe", ["TRADER"]) ~is "TRADER ###"
+check as_key("a#b", ["#"]) ~is "_#_"
+check as_key("ÉCOLE é", []) ~is "ÉCOLE #"
+
+// ------------------------------------------------- the sandbox skip
+
+// When the expansion sandbox forbids running subprocesses (DrRacket's
+// background expansion), the overlap check is skipped, not an error.
+block:
+  let rules = [RuleDecl("a", 'a', parse_pred('merchant contains "X"'), "A", #false, #false),
+               RuleDecl("b", 'b', parse_pred('merchant contains "X"'), "B", #false, #false)]
+  let accounts = [AccountDecl("card", 'card', "credit")]
+  // Without a sandbox these overlap.
+  check check_overlaps(rules, accounts) ~throws "both match a transaction with merchant \"X\""
+  let guard = rkt.#{make-security-guard}(
+    rkt.#{current-security-guard}(),
+    fun (who, path, modes):
+      when modes.contains(#'execute)
+      | error(~who: #'sandbox, "access denied for execute"),
+    fun (& _): #void)
+  check:
+    parameterize { rkt.#{current-security-guard}: guard }:
+      check_overlaps(rules, accounts)
+    ~is #void

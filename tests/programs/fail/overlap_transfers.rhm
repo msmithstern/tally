@@ -1,0 +1,16 @@
+#lang tally
+
+// Two transfer rules overlap.
+
+account card: credit
+account checking: checking
+account savings: savings
+person Sam
+category Groceries
+category Shopping
+category Bills
+
+transfer card_payment:
+  when: merchant contains "EPAY"
+transfer to_savings:
+  when: account == checking && merchant contains "SAVINGS"

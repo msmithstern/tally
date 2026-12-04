@@ -1,0 +1,15 @@
+#lang tally
+
+// A misspelled field in a condition.
+
+account card: credit
+account checking: checking
+account savings: savings
+person Sam
+category Groceries
+category Shopping
+category Bills
+
+rule groceries:
+  when: merchent contains "TRADER JOE"
+  then: Groceries

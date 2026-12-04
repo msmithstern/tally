@@ -1,0 +1,1 @@
+pred_account_operator.rhm:14:16: `account` is compared with `==` (an account name) or `is` (credit, checking or savings)

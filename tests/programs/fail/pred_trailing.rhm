@@ -1,0 +1,15 @@
+#lang tally
+
+// Text left over after a condition (missing `&&`).
+
+account card: credit
+account checking: checking
+account savings: savings
+person Sam
+category Groceries
+category Shopping
+category Bills
+
+rule groceries:
+  when: merchant contains "TRADER JOE" amount > 5.00
+  then: Groceries

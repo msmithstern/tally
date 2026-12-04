@@ -1,0 +1,21 @@
+#lang tally
+
+// When Z3 cannot decide whether two rules overlap, compiling warns that
+// the overlap could not be ruled out, and the program still runs.
+// (pass/overlap_undecided.env points TALLY_Z3 at a fake z3 that always
+// answers "unknown".)
+
+account checking: checking
+category Groceries
+category Dining
+
+rule groceries:
+  when: merchant starts_with "TRADER JOE"
+  then: Groceries
+
+rule dining:
+  when: merchant starts_with "AL FORNO"
+  then: Dining
+
+transactions extra into checking:
+  txn(date: "2026-11-05", merchant: "Trader Joe's", amount: 12.00)

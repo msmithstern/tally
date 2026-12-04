@@ -1,0 +1,17 @@
+#lang tally
+
+// A transfer rule overlaps a category rule.
+
+account card: credit
+account checking: checking
+account savings: savings
+person Sam
+category Groceries
+category Shopping
+category Bills
+
+rule bills:
+  when: account is checking && merchant starts_with "WITHDRAWAL"
+  then: Bills
+transfer card_payment:
+  when: account == checking && merchant contains "CHASE CREDIT CRD"

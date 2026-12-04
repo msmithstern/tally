@@ -1,0 +1,1 @@
+overlap_undecided.rhm:16:5: could not rule out an overlap between rule `groceries` (line 12) and rule `dining`: Z3 could not decide it in 4 attempts (fake z3 for tests). A transaction that matches both is an error when the program runs.

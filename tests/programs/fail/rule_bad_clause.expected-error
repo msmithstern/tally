@@ -1,0 +1,1 @@
+rule_bad_clause.rhm:16:2: expected `when: <condition>` or `then: <Category>`

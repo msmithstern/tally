@@ -9,6 +9,8 @@ import:
   "errors.rkt" open
   "txn.rhm" open
   "formats.rhm" open
+  "pred.rhm" open
+  "overlap.rhm" open
 
 export:
   check_program
@@ -97,6 +99,23 @@ fun check_load(l :: LoadDecl, formats :: Map, names :: Map):
         seen ++ { k.key: k }
       #void
 
+// A rule's `then:` names a declared category, and its condition names
+// declared accounts.
+fun check_rule(r :: RuleDecl, names :: Map):
+  unless r.transfer
+  | match names.get(r.category, #false)
+    | _ :: CategoryDecl: #void
+    | d :: Decl:
+        static_error("`" +& r.category +& "` is " +& kind_word(d) +& ", not a category",
+                     r.category_at)
+    | ~else:
+        if builtin_categories.contains(r.category)
+        | static_error("write transfers as `transfer " +& r.name +& ":` with only `when:`",
+                       r.category_at)
+        | static_error("`" +& r.category +& "` is not a declared category", r.category_at)
+  for (a: account_refs(r.pred)):
+    check_account(AccountRef(a.name, a.at), names)
+
 fun check_program(forms :: List):
   let names = check_unique_names(forms)
   let format_decls = forms.filter(~keep: fun (f): f is_a FormatDecl)
@@ -107,5 +126,10 @@ fun check_program(forms :: List):
     match f
     | l :: LoadDecl: check_load(l, formats, names)
     | t :: TxnsDecl: check_account(t.account, names)
+    | r :: RuleDecl: check_rule(r, names)
     | ~else: #void
+  // Last, because it runs Z3: no two rules (category or transfer) overlap.
+  let rules = forms.filter(~keep: fun (f): f is_a RuleDecl)
+  check_unique(rules, "rule")
+  check_overlaps(rules, forms.filter(~keep: fun (f): f is_a AccountDecl))
   #void
