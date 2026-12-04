@@ -1,0 +1,8 @@
+#lang tally
+
+// A Capital One Transaction Type other than Debit or Credit.
+
+account checking: checking
+
+load "../../fixtures/cap1_bad_type.csv" using capital_one:
+  "0000" into checking

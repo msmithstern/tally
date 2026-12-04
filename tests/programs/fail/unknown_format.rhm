@@ -1,0 +1,10 @@
+#lang tally
+
+// A misspelled format.
+
+account card: credit
+account checking: checking
+account savings: savings
+person Sam
+
+load "x.csv" using chsae into card

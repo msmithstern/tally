@@ -1,0 +1,8 @@
+#lang tally
+
+// A Venmo payment that is still Pending, and a Type Tally does not
+// know, are warnings and are not counted.
+
+account venmo_wallet: checking
+
+load "../../fixtures/venmo_pending.csv" using venmo into venmo_wallet

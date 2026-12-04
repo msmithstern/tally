@@ -1,0 +1,9 @@
+Account Statement - (@jamie-doe) ,,,,,,,,,,,,,,,,,,,,,
+Account Activity,,,,,,,,,,,,,,,,,,,,,
+,ID,Datetime,Type,Status,Note,From,To,Amount (total),Amount (tip),Amount (tax),Amount (fee),Tax Rate,Tax Exempt,Funding Source,Destination,Beginning Balance,Ending Balance,Statement Period Venmo Fees,Terminal Location,Year to Date Venmo Fees,Disclaimer
+,,,,,,,,,,,,,,,,$0.00,,,,,
+,4150000000000000001,2026-11-20T12:00:00,Payment,Pending,rent share,Jamie Doe,Sam Lee,- $500.00,,0,,0,,Venmo balance,,,,,Venmo,,
+,4150000000000000002,2026-11-21T12:00:00,Payment,Complete,coffee,Jamie Doe,Sam Lee,- $4.00,,0,,0,,Venmo balance,,,,,Venmo,,
+,4150000000000000003,2026-11-22T12:00:00,Charge,Complete,movie,Jamie Doe,Sam Lee,- $12.00,,0,,0,,Venmo balance,,,,,Venmo,,
+,,,,,,,,,,,,,,,,,$0.00,$0.00,,$0.00,"In case of errors or questions about your
+        electronic transfers:..."

@@ -1,0 +1,1 @@
+txn_amount_not_number.rhm:11:49: `amount` must be a number such as 40.00

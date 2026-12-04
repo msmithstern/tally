@@ -1,0 +1,7 @@
+#lang tally
+
+// A quoted CSV field that is never closed.
+
+account card: credit
+
+load "../../fixtures/chase_unclosed_quote.csv" using chase into card

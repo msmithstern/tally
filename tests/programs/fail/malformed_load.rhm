@@ -1,0 +1,10 @@
+#lang tally
+
+// A load without `into`.
+
+account card: credit
+account checking: checking
+account savings: savings
+person Sam
+
+load "x.csv" using chase

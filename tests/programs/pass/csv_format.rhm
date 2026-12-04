@@ -1,0 +1,15 @@
+#lang tally
+
+// A program's own CSV format. The file has a byte-order mark, CRLF line
+// endings and a note spanning two lines.
+
+account wallet: checking
+
+format mybank:
+  date: column "Posted Date" as "YYYY-MM-DD"
+  merchant: column "Payee"
+  amount: column "Amount" negated
+  memo: column "Notes"
+  id: column "Ref"
+
+load "../../fixtures/mybank.csv" using mybank into wallet

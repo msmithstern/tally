@@ -1,0 +1,10 @@
+#lang tally
+
+// capital_one maps account numbers, so it needs a block.
+
+account card: credit
+account checking: checking
+account savings: savings
+person Sam
+
+load "x.csv" using capital_one into checking

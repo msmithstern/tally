@@ -1,0 +1,1 @@
+txn_unknown_field.rhm:11:55: unknown field `note`; expected date, merchant, amount, memo or id

@@ -1,0 +1,18 @@
+#lang tally
+
+// Loading all three standard-library formats, plus inline data.
+// Data files are relative to this program's directory.
+
+account chase_card: credit
+account checking: checking
+account savings: savings
+account venmo_wallet: checking
+
+load "../../../data/synthetic/chase_nov.csv" using chase into chase_card
+load "../../../data/synthetic/cap1_nov.csv" using capital_one:
+  "4821" into checking
+  "7350" into savings
+load "../../../data/synthetic/venmo_nov.csv" using venmo into venmo_wallet
+
+transactions cash into checking:
+  txn(date: "2026-11-05", merchant: "Cash from Sam", amount: -40.00, memo: "dinner")

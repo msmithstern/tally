@@ -1,0 +1,11 @@
+Account Number,Transaction Description,Transaction Date,Transaction Type,Transaction Amount,Balance
+7350,Monthly Interest Paid,11/30/26,Credit,1.23,5301.23
+4821,Deposit from VENMO CASHOUT,11/30/26,Credit,40,5265.70
+4821,Deposit from ACME CORP PAYROLL,11/28/26,Credit,2400.00,5225.70
+4821,Withdrawal from CHASE CREDIT CRD EPAY,11/22/26,Debit,850,2825.70
+4821,Withdrawal from VENMO PAYMENT,11/19/26,Debit,60.00,3675.70
+4821,Deposit from ACME CORP PAYROLL,11/14/26,Credit,2400,3735.70
+4821,Withdrawal from NATIONAL GRID,11/07/26,Debit,64.30,1335.70
+7350,Deposit from CHECKING,11/03/26,Credit,300,5300.00
+4821,Withdrawal to SAVINGS,11/03/26,Debit,300,1400.00
+4821,Withdrawal from PVD PROPERTY MGMT,11/01/26,Debit,1500,1700.00

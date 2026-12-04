@@ -1,0 +1,7 @@
+#lang tally
+
+// An amount with three decimal places in a data file.
+
+account card: credit
+
+load "../../fixtures/chase_bad_amount.csv" using chase into card

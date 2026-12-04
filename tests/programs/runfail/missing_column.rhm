@@ -1,0 +1,7 @@
+#lang tally
+
+// A Chase file without a Type column.
+
+account card: credit
+
+load "../../fixtures/chase_missing_column.csv" using chase into card

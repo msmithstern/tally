@@ -1,0 +1,112 @@
+#lang rhombus
+
+// Tests for the standard-library formats (tally/formats.rhm) and the
+// generic csv format (tally/csv_format.rhm), on the synthetic fixtures.
+
+import:
+  rhombus/meta open
+  rhombus/runtime_path
+  lib("tally/txn.rhm") open
+  lib("tally/formats.rhm") open
+  lib("tally/csv_format.rhm") open
+  lib("tally/csv.rkt") open
+  lib("tally/values.rkt") open
+
+runtime_path.def data: "../../data/synthetic"
+runtime_path.def fixtures: "../fixtures"
+
+fun read(dir, file :: String, fmt :: Format,
+         ~into: into :: maybe(String) = "acct",
+         ~mapping: mapping :: Map = {}) :: List:
+  let rows = for List (r: csv_read_file(Path(dir).add(file), file)): Row(r[0], r[1])
+  fmt.read(Source(file, rows, into, mapping))
+
+fun day(s :: String) :: Int: parse_date(s, "YYYY-MM-DD")
+
+// The transaction from line `line` of its file.
+fun at_line(ts :: List, line :: Int) :: Transaction:
+  ts.find(fun (t :: Transaction): t.origin.ends_with(":" +& line))
+
+// ---------------------------------------------------------------- chase
+block:
+  let ts = read(data, "chase_nov.csv", library_formats["chase"], ~into: "card")
+  check ts.length() ~is 10
+  // A purchase: negative in Chase, positive in Tally.
+  let tj = at_line(ts, 2)
+  check [tj.date, tj.merchant, tj.amount, tj.account, tj.transfer, tj.id] ~is [day("2026-11-28"), "TRADER JOE'S #552", 5420, "card", #false, #false]
+  // Paying the card off is a transfer, and money in (negative).
+  let pay = at_line(ts, 4)
+  check [pay.amount, pay.transfer] ~is [-85000, #true]
+  // A quoted comma; a memo; uppercase keys for matching.
+  check at_line(ts, 7).merchant ~is "SQ *JOE'S PIZZA, INC"
+  check at_line(ts, 9).memo ~is "airport ride"
+  check at_line(ts, 10).merchant_key ~is "BLUE BOTTLE COFFEE"
+  check at_line(ts, 11).merchant_key ~is "CAFÉ LUNA"
+  check at_line(ts, 9).memo_key ~is "AIRPORT RIDE"
+
+block:
+  // A Return is a refund: positive in Chase, negative in Tally.
+  let ts = read(data, "chase_dec.csv", library_formats["chase"], ~into: "card")
+  check at_line(ts, 3).amount ~is -2499
+  check at_line(ts, 3).transfer ~is #false
+
+// ---------------------------------------------------------- capital_one
+block:
+  let cap1 = library_formats["capital_one"]
+  check cap1.keyed() ~is #true
+  check cap1.key_problem("4821") ~is #false
+  check cap1.key_problem("482") ~is_a String
+  check cap1.key_problem("48a1") ~is_a String
+  let ts = read(data, "cap1_nov.csv", cap1, ~into: #false,
+                ~mapping: { "4821": "checking", "7350": "savings" })
+  check ts.length() ~is 10
+  // Debit is money out (positive), Credit money in (negative); amounts
+  // with and without decimals; two-digit years; balances kept.
+  let rent = at_line(ts, 11)
+  check [rent.date, rent.amount, rent.account, rent.balance] ~is [day("2026-11-01"), 150000, "checking", 170000]
+  check at_line(ts, 7).amount ~is -240000
+  check at_line(ts, 4).amount ~is -240000
+  check at_line(ts, 2).account ~is "savings"
+  check at_line(ts, 2).amount ~is -123
+  // The account number is not kept anywhere in a transaction.
+  for (t: ts):
+    check t.origin.contains("4821") || t.merchant.contains("4821") ~is #false
+  // A row whose account number is not mapped is an error that does not
+  // show the number.
+  check read(data, "cap1_nov.csv", cap1, ~into: #false, ~mapping: { "4821": "checking" }) ~throws "cap1_nov.csv:2: this row's account number is not mapped"
+
+// ---------------------------------------------------------------- venmo
+block:
+  let ts = read(data, "venmo_nov.csv", library_formats["venmo"])
+  // 8 transactions; the balance and summary rows are skipped.
+  check ts.length() ~is 8
+  // Money sent: positive; the merchant is the recipient.
+  let pizza = at_line(ts, 5)
+  check [pizza.date, pizza.amount, pizza.merchant, pizza.memo, pizza.id] ~is [day("2026-11-04"), 800, "Jordan Kim", "🍕 pizza night", "4120938475610293847"]
+  // Money received: negative; the merchant is the sender; the ID keeps
+  // its leading zero.
+  let sam = at_line(ts, 8)
+  check [sam.amount, sam.merchant, sam.id] ~is [-4000, "Sam Lee", "0412398750918273641"]
+  // A cash-out is a transfer (kept, not dropped).
+  let cashout = at_line(ts, 11)
+  check [cashout.amount, cashout.transfer, cashout.merchant] ~is [4000, #true, "Standard Transfer"]
+  check (for all (t: ts): t.account == "acct") ~is #true
+
+block:
+  // Pending and unrecognized types are not counted (they also warn;
+  // see tests/programs/pass/venmo_warnings.rhm).
+  let ts = parameterize { Port.Output.current_error: Port.Output.open_string() }:
+    read(fixtures, "venmo_pending.csv", library_formats["venmo"])
+  check (for List (t: ts): t.id) ~is ["4150000000000000002"]
+
+// ------------------------------------------------------ generic csv
+block:
+  let fmt = CsvFormat("Posted Date", "YYYY-MM-DD", "Payee", "Amount", #true, "Notes", "Ref")
+  let ts = read(fixtures, "mybank.csv", fmt)
+  check ts.length() ~is 3
+  check [ts[0].amount, ts[0].id, ts[0].memo] ~is [450, "R-001", ""]
+  check [ts[1].merchant, ts[1].memo] ~is ["Book Shop, The", "gift for\r\nAlex"]
+  check [ts[2].amount, ts[2].id] ~is [-450, #false]
+  // Not negated, the file's sign is kept.
+  let plain = CsvFormat("Posted Date", "YYYY-MM-DD", "Payee", "Amount", #false, #false, #false)
+  check read(fixtures, "mybank.csv", plain)[0].amount ~is -450

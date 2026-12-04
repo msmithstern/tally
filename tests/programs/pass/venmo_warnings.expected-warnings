@@ -1,0 +1,2 @@
+warning: ../../fixtures/venmo_pending.csv:5: Venmo Payment 4150000000000000001 has status `Pending`; not counted
+warning: ../../fixtures/venmo_pending.csv:7: Venmo transaction 4150000000000000003 has unrecognized type `Charge`; not counted

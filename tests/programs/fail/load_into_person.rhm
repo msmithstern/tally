@@ -1,0 +1,10 @@
+#lang tally
+
+// Loading into a person.
+
+account card: credit
+account checking: checking
+account savings: savings
+person Sam
+
+load "x.csv" using chase into Sam

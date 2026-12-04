@@ -23,6 +23,16 @@ what changed and why.
   goes through one generic form, `load "file" using <format>`, plus a
   generic `csv` format with a column mapping. Chase, Capital One and
   Venmo are definitions in a standard-library module.
+- **`load` names a format and an account, not columns.** The proposal's
+  `load "my_purchases" as nov_purchases(Date, Merchant, Amount, Memo)`
+  becomes `load "file" using <format> into <account>`. Column names
+  live in the format (a program declares its own with `format`), and
+  every loaded transaction belongs to a declared account. A Capital One
+  export holds several accounts, so its load maps each account's last 4
+  digits to a declared account instead; the digits are never stored or
+  printed.
+- **Inline data uses `txn(...)` records** in a `transactions` block, with
+  the same fields as loaded data, checked at compile time.
 
 ## Semantics
 - **String matching is case-insensitive.** Bank exports are mostly

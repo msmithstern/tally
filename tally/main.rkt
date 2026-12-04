@@ -8,21 +8,31 @@
 ;; object. At compile time it parses every declaration (front.rhm) and
 ;; runs the static checks (check.rhm); a failure is a syntax error at the
 ;; offending declaration, so `raco make` fails. Otherwise the module
-;; expands to a call that runs the program on the same syntax.
+;; expands to a call that runs the program on the same syntax, passing
+;; the program's directory (data files are relative to it).
 
 (require (for-syntax racket/base "front.rhm" "check.rhm")
          "run.rhm")
 
 (provide (rename-out [tally-module-begin #%module-begin]))
 
+;; The directory of a module's source file, or #f (e.g. in a REPL).
+(define (program-directory src)
+  (and (path? src)
+       (let-values ([(dir _name _dir?) (split-path src)])
+         (and (path? dir) dir))))
+
 (define-syntax (tally-module-begin stx)
   (syntax-case stx ()
     [(_ body)
      (begin
        (check_program (parse_program #'body))
-       #'(#%module-begin (run_program (quote-syntax body))))]
+       #'(#%module-begin
+          (run_program (quote-syntax body)
+                       (program-directory (variable-reference->module-source
+                                           (#%variable-reference))))))]
     [(_)
-     #'(#%module-begin (run_program #f))]))
+     #'(#%module-begin (run_program #f #f))]))
 
 (module reader syntax/module-reader
   #:language '(lib "tally/main.rkt")

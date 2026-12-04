@@ -1,0 +1,11 @@
+#lang tally
+
+// A line in a transactions block that is not txn(...).
+
+account card: credit
+account checking: checking
+account savings: savings
+person Sam
+
+transactions extra into checking:
+  tx(date: "2026-11-05", merchant: "X", amount: 1.00)

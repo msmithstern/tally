@@ -1,0 +1,1 @@
+format_bad_pattern.rhm:11:22: unsupported date pattern "DD.MM.YYYY"; expected one of "MM/DD/YYYY", "MM/DD/YY", "YYYY-MM-DD", "YYYY-MM-DDThh:mm:ss"

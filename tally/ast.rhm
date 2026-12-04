@@ -1,12 +1,18 @@
 #lang rhombus
 
-// The abstract syntax of a Tally program. Every declaration keeps the
-// syntax object it came from (`at`), so errors can point at it.
+// The abstract syntax of a Tally program. Every form keeps the syntax
+// objects it came from (`at`, ...), so errors can point at them.
+
+import:
+  "txn.rhm" open
 
 export:
   Decl AccountDecl PersonDecl CategoryDecl
-  account_kinds builtin_categories
+  AccountRef LoadDecl KeyLine TxnsDecl FormatDecl FieldSpec
+  account_kinds builtin_categories format_fields
 
+// Declarations of names. Accounts, people and categories share one
+// namespace.
 class Decl(name :: String, at :: Syntax):
   nonfinal
 
@@ -26,3 +32,34 @@ def account_kinds = ["credit", "checking", "savings"]
 
 // Categories that every program has. Users may not declare them.
 def builtin_categories = ["Transfer"]
+
+// A use of an account name.
+class AccountRef(name :: String, at :: Syntax)
+
+// `load "<file>" using <format> into <account>`, or
+// `load "<file>" using <format>:` followed by `"<key>" into <account>` lines
+// (`into` is #false and `mapping` lists the lines).
+class LoadDecl(path :: String,
+               path_at :: Syntax,
+               format :: String,
+               format_at :: Syntax,
+               into :: maybe(AccountRef),
+               mapping :: List)
+
+// `"<key>" into <account>` in a keyed load.
+class KeyLine(key :: String, at :: Syntax, account :: AccountRef)
+
+// `transactions <name> into <account>:` followed by `txn(...)` lines.
+// `txns` are Transactions (txn.rhm), checked when parsed.
+class TxnsDecl(name :: String, at :: Syntax, account :: AccountRef, txns :: List)
+
+// `format <name>:` followed by `<field>: column "<Column>" ...` lines.
+// `fields` maps a field name to its FieldSpec.
+class FormatDecl(name :: String, at :: Syntax, fields :: Map)
+
+// `column "<Column>"`, with `as "<date pattern>"` (date only) or
+// `negated` (amount only).
+class FieldSpec(column :: String, shape :: maybe(String), negated :: Boolean, at :: Syntax)
+
+// Transaction fields a `format` may map; the first three are required.
+def format_fields = ["date", "merchant", "amount", "memo", "id"]

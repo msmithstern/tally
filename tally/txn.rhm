@@ -1,0 +1,134 @@
+#lang rhombus
+
+// Transactions, and the interface every format implements.
+//
+// Every transaction has the same fields (CLAUDE.md, "Transaction
+// record"). Sign convention: money leaving the user is positive, money
+// coming in is negative. Formats convert each source's convention.
+
+import:
+  "errors.rkt" as err
+  "values.rkt" open
+
+export:
+  Transaction transaction
+  Row Source Columns Format
+
+// One transaction.
+//   date        day number (values.rkt)
+//   merchant    as in the source; never changed
+//   memo        as in the source ("" if none)
+//   merchant_key, memo_key: uppercase copies, which rules match against
+//   amount      cents, in Tally's sign convention
+//   account     the declared account it belongs to
+//   id          the source's own id (Venmo ID), as text, or #false
+//   transfer    #true if the source itself marks it as a transfer
+//               (Chase Type Payment, Venmo Standard Transfer)
+//   origin      "file:line", or the program location of an inline txn
+//   balance     the account balance after it, if the source has one
+//               (Capital One), else #false
+class Transaction(date :: Int,
+                  merchant :: String,
+                  memo :: String,
+                  merchant_key :: String,
+                  memo_key :: String,
+                  amount :: Int,
+                  account :: String,
+                  id :: maybe(String),
+                  transfer :: Boolean,
+                  origin :: String,
+                  balance :: maybe(Int))
+
+fun transaction(~date: date :: Int,
+                ~merchant: merchant :: String,
+                ~memo: memo :: String = "",
+                ~amount: amount :: Int,
+                ~account: account :: String,
+                ~id: id :: maybe(String) = #false,
+                ~transfer: transfer :: Boolean = #false,
+                ~origin: origin :: String,
+                ~balance: balance :: maybe(Int) = #false) :: Transaction:
+  Transaction(date, merchant, memo, merchant.upcase(), memo.upcase(),
+              amount, account, id, transfer, origin, balance)
+
+// One CSV row: the line it starts on and its fields.
+class Row(line :: Int, fields :: List)
+
+// Looking up fields by column name.
+class Columns(src, header :: Row, index :: Map):  // src :: Source
+  // Fails (at the header line) unless every name is a column.
+  method require(names :: List):
+    for (name: names):
+      unless index.has_key(name)
+      | src.fail(header, "missing column `" +& name +& "`")
+
+  method has(name :: String) :: Boolean:
+    index.has_key(name)
+
+  method get(row :: Row, name :: String) :: String:
+    let i = index[name]
+    if i < row.fields.length()
+    | row.fields[i]
+    | src.fail(row, "expected a value in column `" +& name +& "`, but the row has only "
+                      +& row.fields.length() +& " fields")
+
+// What a format reads: the rows of one file, plus how to name accounts.
+//   file        the path as written in the program (for messages)
+//   rows        every non-empty row, in file order
+//   single      the account of a load `into` one account, else #false
+//   mapping     for a keyed load (e.g. capital_one): key -> account
+class Source(file :: String,
+             rows :: List,
+             single :: maybe(String),
+             mapping :: Map):
+  // The account a row belongs to. `key` is ignored for single-account
+  // loads. An unmapped key is an error; the key itself is never shown
+  // (it may be part of an account number).
+  method account(row :: Row, key :: maybe(String)) :: String:
+    cond
+    | single: single
+    | ~else:
+        mapping.get(key, #false)
+          || fail(row, "this row's account number is not mapped by the `load`")
+
+  // The first row (normally the header).
+  method first_row() :: Row:
+    if rows.length() == 0
+    | err.data_error(file, 1, "the file is empty")
+    | rows[0]
+
+  method where(row :: Row) :: String:
+    file +& ":" +& row.line
+
+  method fail(row :: Row, message :: String):
+    err.data_error(file, row.line, message)
+
+  method warn(row :: Row, message :: String):
+    err.warn(where(row), message)
+
+  method money(row :: Row, text :: String) :: Int:
+    match parse_money(text)
+    | c :: Int: c
+    | problem: fail(row, problem)
+
+  method date(row :: Row, text :: String, shape :: String) :: Int:
+    match parse_date(text, shape)
+    | d :: Int: d
+    | problem: fail(row, problem)
+
+  // The columns named by a header row.
+  method columns(header :: Row) :: Columns:
+    Columns(this, header,
+            for Map (f: header.fields, i: 0..):
+              values(f.trim(), i))
+
+// A format turns the rows of one file into transactions.
+//   keyed()          #true if a load maps keys (e.g. account numbers) to
+//                    accounts; #false if a load goes `into` one account
+//   key_problem(k)   for keyed formats: what is wrong with key `k` in the
+//                    program, or #false
+//   read(src)        the transactions in the file
+interface Format:
+  method keyed() :: Boolean: #false
+  method key_problem(key :: String) :: maybe(String): #false
+  abstract method read(src :: Source) :: List

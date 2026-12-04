@@ -8,8 +8,17 @@
 ;; of `stx` ("file:line:col: message"). At compile time this stops
 ;; `raco make`; DrRacket also highlights `stx`, which is in the exn's
 ;; expression list. `stx` may be #f, in which case there is no location.
+;;
+;; At run time (when a program loads its data):
+;;
+;;   (run_error message stx)        an error at a place in the program
+;;   (data_error file line message) an error at a line of a data file
+;;   (warn where message)           prints "warning: where: message" to stderr
+;;
+;; Run-time errors are exn:fail:user, which Racket prints without a
+;; stack trace.
 
-(provide static_error location_of line_of)
+(provide static_error location_of line_of run_error data_error warn)
 
 (define (location-string stx)
   (and (syntax? stx)
@@ -31,3 +40,16 @@
   (raise (exn:fail:syntax (if where (string-append where ": " message) message)
                           (current-continuation-marks)
                           (if (syntax? stx) (list stx) '()))))
+
+(define (run_error message stx)
+  (define where (location-string stx))
+  (raise (exn:fail:user (string->immutable-string
+                         (if where (string-append where ": " message) message))
+                        (current-continuation-marks))))
+
+(define (data_error file line message)
+  (raise (exn:fail:user (string->immutable-string (format "~a:~a: ~a" file line message))
+                        (current-continuation-marks))))
+
+(define (warn where message)
+  (eprintf "warning: ~a: ~a\n" where message))

@@ -1,0 +1,1 @@
+format_date_without_pattern.rhm:11:2: `date` needs a pattern, such as `date: column "D" as "MM/DD/YYYY"`

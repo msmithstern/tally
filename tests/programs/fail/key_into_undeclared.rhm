@@ -1,0 +1,11 @@
+#lang tally
+
+// An account number mapped to an undeclared account.
+
+account card: credit
+account checking: checking
+account savings: savings
+person Sam
+
+load "x.csv" using capital_one:
+  "1234" into chequing

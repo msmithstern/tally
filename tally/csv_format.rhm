@@ -1,0 +1,42 @@
+#lang rhombus
+
+// The generic `csv` format: a program's own `format` declaration, which
+// maps columns of a CSV file (first row = header) to transaction fields.
+//
+//   format mybank:
+//     date: column "Posted Date" as "MM/DD/YYYY"
+//     merchant: column "Payee"
+//     amount: column "Amount" negated     // `negated` if purchases are negative
+//     memo: column "Notes"                // optional
+//     id: column "Reference"              // optional
+
+import:
+  "txn.rhm" open
+
+export:
+  CsvFormat
+
+class CsvFormat(date_column :: String,
+                date_shape :: String,
+                merchant_column :: String,
+                amount_column :: String,
+                negated :: Boolean,
+                memo_column :: maybe(String),
+                id_column :: maybe(String)):
+  implements Format
+  override method read(src :: Source) :: List:
+    let header = src.first_row()
+    let cols = src.columns(header)
+    cols.require([date_column, merchant_column, amount_column]
+                   ++ (if memo_column | [memo_column] | [])
+                   ++ (if id_column | [id_column] | []))
+    for List (row: src.rows.drop(1)):
+      let amount = src.money(row, cols.get(row, amount_column))
+      let id = if id_column | cols.get(row, id_column).trim() | ""
+      transaction(~date: src.date(row, cols.get(row, date_column), date_shape),
+                  ~merchant: cols.get(row, merchant_column),
+                  ~memo: if memo_column | cols.get(row, memo_column) | "",
+                  ~amount: if negated | - amount | amount,
+                  ~account: src.account(row, #false),
+                  ~id: if id == "" | #false | id,
+                  ~origin: src.where(row))

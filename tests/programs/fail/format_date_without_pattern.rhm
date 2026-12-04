@@ -1,0 +1,13 @@
+#lang tally
+
+// A date column without a pattern.
+
+account card: credit
+account checking: checking
+account savings: savings
+person Sam
+
+format mybank:
+  date: column "D"
+  merchant: column "M"
+  amount: column "A"

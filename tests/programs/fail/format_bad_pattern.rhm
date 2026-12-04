@@ -1,0 +1,13 @@
+#lang tally
+
+// An unsupported date pattern.
+
+account card: credit
+account checking: checking
+account savings: savings
+person Sam
+
+format mybank:
+  date: column "D" as "DD.MM.YYYY"
+  merchant: column "M"
+  amount: column "A"

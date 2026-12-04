@@ -1,0 +1,13 @@
+#lang tally
+
+// Two transactions blocks with the same name.
+
+account card: credit
+account checking: checking
+account savings: savings
+person Sam
+
+transactions extra into checking:
+  txn(date: "2026-11-05", merchant: "X", amount: 1.00)
+transactions extra into card:
+  txn(date: "2026-11-06", merchant: "Y", amount: 2.00)

@@ -1,0 +1,9 @@
+#lang tally
+
+// The file has rows for savings, but the load maps only checking. The
+// error must not print the account number.
+
+account checking: checking
+
+load "../../../data/synthetic/cap1_nov.csv" using capital_one:
+  "4821" into checking

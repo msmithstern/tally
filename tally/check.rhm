@@ -1,12 +1,14 @@
 #lang rhombus
 
 // Static checks. They run at compile time, from main.rkt's
-// #%module-begin, after every declaration in the module is parsed. The
-// first failure raises a syntax error at the offending declaration.
+// #%module-begin, after every form in the module is parsed. The first
+// failure raises a syntax error at the offending form.
 
 import:
   "ast.rhm" open
   "errors.rkt" open
+  "txn.rhm" open
+  "formats.rhm" open
 
 export:
   check_program
@@ -19,9 +21,11 @@ fun kind_word(d :: Decl) :: String:
 
 // Accounts, people and categories share one namespace, so a name means
 // one thing everywhere in a program. Built-in categories are reserved.
-fun check_unique_names(decls :: List):
+// Returns the map from name to declaration.
+fun check_unique_names(decls :: List) :: Map:
   for values(seen :: Map = {}):
     each d: decls
+    keep_when d is_a Decl
     when builtin_categories.contains(d.name)
     | static_error("`" +& d.name +& "` is a built-in category and cannot be declared",
                    d.at)
@@ -32,8 +36,76 @@ fun check_unique_names(decls :: List):
                      d.at)
     | ~else:
         seen ++ { d.name: d }
+
+fun check_account(ref :: AccountRef, names :: Map):
+  match names.get(ref.name, #false)
+  | _ :: AccountDecl: #void
+  | d :: Decl:
+      static_error("`" +& ref.name +& "` is " +& kind_word(d) +& ", not an account", ref.at)
+  | ~else:
+      static_error("`" +& ref.name +& "` is not a declared account", ref.at)
+
+// No two forms of one kind (format, transactions) share a name.
+fun check_unique(forms :: List, what :: String):
+  for values(seen :: Map = {}) (f: forms):
+    match seen.get(f.name, #false)
+    | #false:
+        seen ++ { f.name: f }
+    | prev:
+        static_error(what +& " `" +& f.name +& "` is already declared at line "
+                       +& line_of(prev.at),
+                     f.at)
   #void
 
-fun check_program(decls :: List):
-  check_unique_names(decls)
+fun library_names() :: String:
+  String.join(library_formats.keys().sort(), ", ")
+
+fun check_load(l :: LoadDecl, formats :: Map, names :: Map):
+  let keyed:
+    cond
+    | formats.has_key(l.format): #false
+    | library_formats.has_key(l.format): library_formats[l.format].keyed()
+    | ~else:
+        static_error("unknown format `" +& l.format +& "`; declare it with `format "
+                       +& l.format +& ":` or use one of " +& library_names(),
+                     l.format_at)
+  match l.into
+  | ref :: AccountRef:
+      when keyed
+      | static_error("format `" +& l.format +& "` can hold several accounts; write `using "
+                       +& l.format +& ":` followed by lines like `\"1234\" into checking`",
+                     l.format_at)
+      check_account(ref, names)
+  | ~else:
+      unless keyed
+      | static_error("format `" +& l.format +& "` loads into one account; write `using "
+                       +& l.format +& " into <account>`",
+                     l.format_at)
+      let fmt :: Format = library_formats[l.format]
+      for values(seen :: Map = {}) (k: l.mapping):
+        match fmt.key_problem(k.key)
+        | problem :: String: static_error(problem, k.at)
+        | ~else: #void
+        // The key is not repeated in the message: it may be part of an
+        // account number.
+        match seen.get(k.key, #false)
+        | prev :: KeyLine:
+            static_error("this account number is already mapped at line " +& line_of(prev.at),
+                         k.at)
+        | ~else: #void
+        check_account(k.account, names)
+        seen ++ { k.key: k }
+      #void
+
+fun check_program(forms :: List):
+  let names = check_unique_names(forms)
+  let format_decls = forms.filter(~keep: fun (f): f is_a FormatDecl)
+  check_unique(format_decls, "format")
+  check_unique(forms.filter(~keep: fun (f): f is_a TxnsDecl), "transactions")
+  let formats = for Map (f: format_decls): values(f.name, f)
+  for (f: forms):
+    match f
+    | l :: LoadDecl: check_load(l, formats, names)
+    | t :: TxnsDecl: check_account(t.account, names)
+    | ~else: #void
   #void

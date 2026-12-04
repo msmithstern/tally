@@ -1,0 +1,1 @@
+format_pattern_on_wrong_field.rhm:12:2: only `date` takes `as "<pattern>"`

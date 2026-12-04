@@ -1,0 +1,13 @@
+#lang tally
+
+// `negated` on a field other than amount.
+
+account card: credit
+account checking: checking
+account savings: savings
+person Sam
+
+format mybank:
+  date: column "D" as "YYYY-MM-DD"
+  merchant: column "M" negated
+  amount: column "A"

@@ -1,0 +1,11 @@
+#lang tally
+
+// Inline data for an undeclared account.
+
+account card: credit
+account checking: checking
+account savings: savings
+person Sam
+
+transactions extra into cash:
+  txn(date: "2026-11-05", merchant: "X", amount: 1.00)

@@ -1,0 +1,11 @@
+#lang tally
+
+// chase loads into one account, so it takes `into`.
+
+account card: credit
+account checking: checking
+account savings: savings
+person Sam
+
+load "x.csv" using chase:
+  "1234" into card

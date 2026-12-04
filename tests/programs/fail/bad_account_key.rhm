@@ -1,0 +1,12 @@
+#lang tally
+
+// An account key that is not 4 digits.
+
+account card: credit
+account checking: checking
+account savings: savings
+person Sam
+
+load "x.csv" using capital_one:
+  "1234" into checking
+  "56789" into savings

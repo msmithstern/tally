@@ -1,0 +1,11 @@
+#lang tally
+
+// An inline date not in YYYY-MM-DD form.
+
+account card: credit
+account checking: checking
+account savings: savings
+person Sam
+
+transactions extra into checking:
+  txn(date: "11/05/2026", merchant: "X", amount: 1.00)

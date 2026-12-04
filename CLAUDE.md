@@ -33,11 +33,18 @@ Makefile  README.md  DEVIATIONS.md  .gitignore (private/, out/, compiled/)
 tally/                 the collection, installed as package "tally" (--link)
   info.rkt  main.rkt (reader + #%module-begin)  ...core modules...
   z3.rkt               adapted from reference/dsl1-starter/pricing/z3.rkt
+  front.rhm check.rhm run.rhm ast.rhm   parse / static checks / run / AST
+  txn.rhm              Transaction record, Row/Source/Columns, Format interface
+  csv.rkt values.rkt   CSV reader; money (cents) and dates (day numbers)
+  csv_format.rhm       the generic `format` (column mapping), core
   formats.rhm          standard library: chase, capital_one, venmo (NOT core)
+  errors.rkt           static_error / run_error / data_error / warn
 tests/
   unit/                Rhombus/Racket unit tests (check:)
   programs/pass/       programs that must compile and run (+ .expected output)
   programs/fail/       programs that must fail (+ .expected-error substring incl. location)
+  programs/runfail/    programs that compile but must fail when run (+ .expected-error)
+  fixtures/            small synthetic CSVs for edge and error cases
   run-tests.rkt        runs each in a subprocess and compares
 examples/  data/synthetic/  tools/install.rkt  tools/check-setup.rkt
 lean/                  Lean 4 model of Tally's core + proofs (lakefile, lean-toolchain pinned to v4.36.0, no Mathlib)
@@ -62,11 +69,13 @@ person Alex
 category Groceries
 category Dining
 
+account venmo_wallet: checking                  // Venmo is declared as checking
+
 load "data/chase_nov.csv" using chase into chase_card
 load "data/cap1_nov.csv" using capital_one:     // account number never stored
   "1234" into checking
   "5678" into savings
-load "data/venmo_nov.csv" using venmo as "@me"
+load "data/venmo_nov.csv" using venmo into venmo_wallet
 
 transactions extra into checking:
   txn(date: "2026-11-05", merchant: "Cash from Sam", amount: -40.00, memo: "dinner")
@@ -98,7 +107,23 @@ report monthly: spending by category per month
 export ledger to "out/ledger.csv"
 export report monthly to "out/monthly.csv"
 ```
-The exact `load ... using <format>` options and the generic `csv` column-mapping form are finalized in the stage 2 plan.
+### Loading and inline data (finalized in stage 2)
+- `load "<file>" using <format> into <account>` for formats that hold one account (chase, venmo, program formats).
+- `load "<file>" using <format>:` followed by `"<key>" into <account>` lines for keyed formats (capital_one: key = last 4 digits). Using the wrong form for a format is a static error.
+- File paths are relative to the program file's directory.
+- `as "@me"` (earlier draft) dropped: Venmo direction comes from the amount sign.
+- A program's own CSV format (header = first row):
+  ```
+  format mybank:
+    date: column "Posted Date" as "MM/DD/YYYY"   // required, with a pattern
+    merchant: column "Payee"                      // required
+    amount: column "Amount" negated               // required; `negated` if purchases are negative
+    memo: column "Notes"                          // optional
+    id: column "Ref"                              // optional
+  ```
+  Date patterns: `MM/DD/YYYY`, `MM/DD/YY` (20YY), `YYYY-MM-DD`, `YYYY-MM-DDThh:mm:ss` (time ignored). `using X` looks up the program's formats first, then the standard library.
+- Inline data: `transactions <name> into <account>:` followed by `txn(date: "YYYY-MM-DD", merchant: "...", amount: 0.00, memo: "...", id: "...")` lines (memo, id optional). Checked at compile time. Block names are unique among `transactions` blocks; format names among formats (separate from the account/person/category namespace).
+- Until reports exist, running a program prints its ledger (date, account, amount, `T` for source-marked transfers, merchant, memo). Account numbers are never printed; the test harness checks this.
 
 ### Predicate language (shared by `rule`, `transfer`, split `charge:`, `settle`)
 - Atoms: `merchant`/`memo`/`id` with `==`, `contains`, `starts_with`; `amount` and `date` with `== < <= > >=`; `account == <name>`; `account is credit|checking|savings`.
@@ -128,34 +153,65 @@ Every transaction has exactly these fields: `date`, `merchant`, `amount`, `memo`
 - The core language has one generic form, `load "file" using <format>`, and a generic `csv` format with a user-written column mapping.
 - `chase`, `capital_one` and `venmo` are definitions in a separate standard-library module (`tally/formats`), written against the same format interface a user could use. They are not language keywords.
 
-### Source formats (real export headers; synthetic fixtures must match these)
-Confirm delimiter (comma vs tab), quoting, date format and amount sign conventions against a real file before finalizing formats. Do not assume.
+### Source formats (confirmed by the user against real exports, 2026-12-03)
+All comma-delimited. Synthetic fixtures in `data/synthetic/` (see its README) match these exactly. Do not read `private/`.
 
 **Chase (credit card)**
-`Transaction Date, Post Date, Description, Category, Type, Amount, Memo`
-- Use Transaction Date (not Post Date) for periods and dedup.
+```
+Transaction Date,Post Date,Description,Category,Type,Amount,Memo
+11/04/2026,11/06/2026,MERCHANT1,Food & Drink,Sale,-100.00,
+```
+- Dates MM/DD/YYYY. Use Transaction Date (not Post Date) for periods and dedup.
+- Purchases are negative: the format negates. Memo is often empty.
 - Description → merchant. Chase's own Category is informational only; Tally categories come from Tally rules.
-- `Type = Payment` → transfer (automatic). Returns → refunds (negative amounts).
+- `Type = Payment` → transfer (automatic). Returns are positive in Chase, so negative after negation (refunds). Every other Type (Sale, Return, Fee, Adjustment, ...) counts normally (decided 2026-12-04).
 
 **Capital One (checking/savings)**
-`Account Number, Transaction Description, Transaction Date, Transaction Type, Transaction Amount, Balance`
-- Account Number is sensitive: map it to a user-declared account name at load time, never store, print or export it.
-- Transaction Type (credit/debit) plus Amount determine sign; verify the convention.
+```
+Account Number,Transaction Description,Transaction Date,Transaction Type,Transaction Amount,Balance
+0000,Withdrawal from VENMO PAYMENT,12/02/26,Debit,100,1000.00
+0000,Withdrawal from CHASE CREDIT CRD EPAY,12/02/26,Debit,10.50,1010.50
+```
+- Dates MM/DD/YY (two-digit year).
+- Amount is unsigned with inconsistent decimals ("100", "10.50"). Debit → positive, Credit → negative.
+- Account Number is the last 4 digits only. Map it to a user-declared account name at load time; never store, print or export it.
+- Rows appear newest-first: never rely on row order.
 - Balance enables the negative-savings-balance check.
 
 **Venmo**
-- Two preamble lines before the header (`Account Statement - (@username)`, `Account Activity`) and a leading empty column; likely trailing summary/disclaimer rows. The format must skip these.
-- Header: `ID, Datetime, Type, Status, Note, From, To, Amount (total), Amount (tip), Amount (tax), Amount (fee), Tax Rate, Tax Exempt, Funding Source, Destination, Beginning Balance, Ending Balance, Statement Period Venmo Fees, Terminal Location, Year to Date Venmo Fees, Disclaimer`
-- ID → `id` (kept as text, never parsed as a number). Note → memo. From/To → people. Amount (total) format (sign, $, spaces) must be verified.
-- Only completed transactions (Status) count.
+```
+Account Statement - (@user) ,,,,,,,,,,,,,,,,,,,,,
+Account Activity,,,,,,,,,,,,,,,,,,,,,
+,ID,Datetime,Type,Status,Note,From,To,Amount (total),...,Disclaimer
+,,,,,,,,,,,,,,,,$10.50,,,,,                         <- beginning balance row
+,000000000000000002,2026-12-01T20:39:33,Payment,Complete,🏠,John Doe,Jane Doe,- $100.00,,0,,0,,Capital One Personal Checking *0000,,,,,Venmo,,
+,000000000000000001,2026-12-01T20:39:45,Standard Transfer,Issued,,,,- $10.50,,,,,,,Capital One *0000,,,,Venmo,,
+,,,,,,,,,,,,,,,,,$0.00,$0.00,,$0.00,"In case of errors or questions about your
+        electronic transfers:..."                    <- trailing summary row (multi-line quoted)
+```
+- Skip the 2 preamble lines, the beginning-balance row and the trailing summary row. Leading empty column.
+- The CSV parser MUST handle quoted fields containing newlines (the disclaimer).
+- Amount (total) looks like `- $100.00` / `+ $40.00` (space after the sign); negative = outgoing. The format negates.
+- ID: long digit strings, may have leading zeros. Keep as text.
+- Datetime is ISO without timezone; Tally uses the date part.
+- Note → memo; notes may contain emoji. From/To are display names; direction comes from the amount sign, not the names.
+- Merchant = the other party: `To` for money sent, `From` for money received (decided 2026-12-04). A Standard Transfer's merchant is `Standard Transfer`. Funding Source / Destination are not stored (they contain last-4 digits).
+- Type/Status: `Payment`/`Complete` counts. `Standard Transfer`/`Issued` is a cash-out to the bank: a transfer (kept, not dropped). A known Type with any other status: warn and do not count. Any Type other than Payment or Standard Transfer (e.g. `Charge`): warn and do not count (decided 2026-12-04).
+- A Venmo account is declared as `checking` (decided 2026-12-04).
 
 **Cross-source double counting (must handle)**
-- A Venmo payment funded by the Chase card appears in both Venmo and Chase.
-- A Venmo transfer to the bank appears in both Venmo and Capital One.
-- A card payment appears in both Chase and Capital One.
-These are transfers or duplicates across sources, not new spending. Per-account dedup keys do not catch them; transfer classification must.
+- A Venmo payment funded by checking or the Chase card appears twice. The Venmo row is the spending; the funding leg (Capital One `VENMO PAYMENT` withdrawal, or the Chase Venmo charge) is a transfer.
+- A Venmo Standard Transfer and its Capital One deposit are both transfers.
+- A card payment appears in both Chase (automatic transfer) and Capital One (needs a user `transfer` rule).
+Per-account dedup keys do not catch these; transfer classification must.
 
 ## Semantics
+
+### Names
+Accounts, people and categories share one namespace (approved). `Transfer` is reserved.
+
+### Implementation notes (approved)
+- The program is parsed twice: at compile time (static checks, in `#%module-begin`) and again at run time from the embedded syntax (`quote-syntax`), so run-time errors can point at source locations too.
 
 ### String matching
 Case-insensitive. Both the field values and the predicate literals are normalized to uppercase: literals at expansion time, fields at load time. Lowercase literals are allowed. The Z3 encoding works on the normalized strings, so overlap witnesses are shown in uppercase.
@@ -191,6 +247,11 @@ Static checks run at COMPILE TIME, like Liquid Shplait: overlap (Z3), dedup keys
 - Timebox for getting compile-time checking working: ~2 hours. If it is not working by then, stop and tell the user before falling back to checks at program start.
 
 ## Errors and warnings
+Implemented in stages 1–2 (each has a test in `tests/programs/{fail,runfail,pass}`):
+- Static: duplicate/reserved names; unknown declaration; malformed forms; loading into an undeclared or non-account name; unknown format; keyed/single load form mismatch; bad, repeated (message never repeats the key) or unmapped-to-account keys; inline transactions with bad dates, more than 2 decimals, non-literal values, unknown/missing/repeated fields; `format` declarations with unknown/missing/repeated fields, unsupported date patterns, `as` or `negated` on the wrong field; duplicate format or transactions names.
+- Dynamic (data errors are `file:line: message`, no stack trace): missing data file (at the `load`); missing header column; bad amount/date in a file; malformed CSV quoting; unmapped Capital One account (number not printed); Capital One Transaction Type not Debit/Credit or signed amount.
+- Warning: Venmo row with an unknown Type or unexpected Status (not counted).
+
 Static (compile-time) errors:
 - Overlapping rules (Z3)
 - Dedup key field not in the transaction record
@@ -211,6 +272,7 @@ Warnings:
 - Unlinked reimbursements
 
 Error messages use domain terms and point to the source location, e.g. "rules `groceries` and `shopping` both match merchant \"TRADER JOE'S\"".
+- TODO (low priority, before stage 10): suppress Racket's stack trace ("context...:") after Tally errors, so errors show only the domain message.
 
 ## Build order
 1. Project skeleton, `make` build, test harness, adapted z3.rkt with its own test, compile-time check spike

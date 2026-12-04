@@ -1,23 +1,29 @@
 #lang rhombus
 
 // The front end: from the Shrubbery groups of a `#lang tally` module to
-// a list of declarations (ast.rhm).
+// a list of forms (ast.rhm).
 //
 // It runs at compile time (from main.rkt's #%module-begin) and again at
 // run time (run.rhm), on the same syntax. Syntax patterns here match
 // keywords and operators by name, so `category` or `==` in a program
 // matches the same word in a pattern.
+//
+// Errors that only need the form itself (bad literals, malformed forms)
+// are raised here; errors that need the whole program (undeclared
+// names) are in check.rhm.
 
 import:
   "ast.rhm" open
+  "txn.rhm" open
+  "values.rkt" open
   "errors.rkt" open
 
 export:
   parse_program
   form_names
 
-// Every declaration form the language has (so far), for error messages.
-def form_names = ["account", "person", "category"]
+// Every form the language has (so far), for error messages.
+def form_names = ["account", "person", "category", "load", "transactions", "format"]
 
 fun name_of(id :: Syntax) :: String:
   to_string(id.unwrap())
@@ -30,13 +36,14 @@ fun groups_of(body) :: List:
 
 fun parse_program(body) :: List:
   for List (g: groups_of(body)):
-    parse_decl(g)
+    parse_form(g)
 
-// The first term of a group, for pointing at it.
+// The first term of a group, for pointing at it. (Groups themselves
+// have no source location.)
 fun head_of(g :: Syntax) :: Syntax:
   g.unwrap_group()[0]
 
-fun parse_decl(g :: Syntax):
+fun parse_form(g :: Syntax):
   match g
   | 'account $(name :: Identifier): $(kind :: Identifier)':
       let k = name_of(kind)
@@ -49,22 +56,152 @@ fun parse_decl(g :: Syntax):
       PersonDecl(name_of(name), name)
   | 'category $(name :: Identifier)':
       CategoryDecl(name_of(name), name)
+  | 'load $(path :: String) using $(fmt :: Identifier) into $(acct :: Identifier)':
+      LoadDecl(path.unwrap(), path, name_of(fmt), fmt, AccountRef(name_of(acct), acct), [])
+  | 'load $(path :: String) using $(fmt :: Identifier): $(line :: Group); ...':
+      LoadDecl(path.unwrap(), path, name_of(fmt), fmt, #false,
+               for List (l: [line, ...]): parse_key_line(l))
+  | 'transactions $(name :: Identifier) into $(acct :: Identifier): $(t :: Group); ...':
+      TxnsDecl(name_of(name), name, AccountRef(name_of(acct), acct),
+               for List (tx: [t, ...]): parse_txn(tx, name_of(acct)))
+  | 'format $(name :: Identifier): $(fld :: Group); ...':
+      parse_format(name, [fld, ...])
   | ~else:
       malformed(g)
 
+// ------------------------------------------------------------ load
+
+fun parse_key_line(l :: Syntax) :: KeyLine:
+  match l
+  | '$(k :: String) into $(a :: Identifier)':
+      KeyLine(k.unwrap(), k, AccountRef(name_of(a), a))
+  | ~else:
+      static_error("expected a line like `\"1234\" into checking`", head_of(l))
+
+// ---------------------------------------------------- inline data
+
+def txn_fields = ["date", "merchant", "amount", "memo", "id"]
+
+fun parse_txn(tx :: Syntax, account :: String) :: Transaction:
+  match tx
+  | 'txn($(arg :: Group), ...)':
+      let head = head_of(tx)
+      let fields :: Map:
+        for values(seen :: Map = {}) (a: [arg, ...]):
+          match a
+          | '$(k :: Identifier): $(v :: Group)':
+              let key = name_of(k)
+              unless txn_fields.contains(key)
+              | static_error("unknown field `" +& key
+                               +& "`; expected date, merchant, amount, memo or id",
+                             k)
+              when seen.has_key(key)
+              | static_error("field `" +& key +& "` is given twice", k)
+              seen ++ { key: v }
+          | ~else:
+              static_error("expected `<field>: <value>`, such as `merchant: \"Cash\"`",
+                           head_of(a))
+      for (key: ["date", "merchant", "amount"]):
+        unless fields.has_key(key)
+        | static_error("this transaction has no `" +& key +& "`", head)
+      fun text(key :: String) :: maybe(String):
+        if fields.has_key(key) | string_literal(key, fields[key]) | #false
+      transaction(~date: date_literal(fields["date"]),
+                  ~merchant: text("merchant"),
+                  ~memo: text("memo") || "",
+                  ~amount: amount_literal(fields["amount"]),
+                  ~account: account,
+                  ~id: text("id"),
+                  ~origin: location_of(head))
+  | ~else:
+      static_error("expected `txn(date: \"YYYY-MM-DD\", merchant: \"...\", amount: 0.00)`",
+                   head_of(tx))
+
+fun string_literal(key :: String, v :: Syntax) :: String:
+  match v
+  | '$(s :: String)': s.unwrap()
+  | ~else: static_error("`" +& key +& "` must be a string such as \"...\"", head_of(v))
+
+fun date_literal(v :: Syntax) :: Int:
+  match v
+  | '$(s :: String)':
+      match parse_date(s.unwrap(), "YYYY-MM-DD")
+      | d :: Int: d
+      | problem: static_error(problem, s)
+  | ~else: static_error("`date` must be a string \"YYYY-MM-DD\"", head_of(v))
+
+// An amount in the program: a number, or `-` and a number. More than
+// two decimal places is an error.
+fun amount_literal(v :: Syntax) :: Int:
+  fun cents(n :: Syntax) :: Int:
+    match number_to_cents(n.unwrap())
+    | c :: Int: c
+    | problem: static_error(problem, n)
+  match v
+  | '$(n :: Number)': cents(n)
+  | '- $(n :: Number)': - cents(n)
+  | ~else: static_error("`amount` must be a number such as 40.00", head_of(v))
+
+// --------------------------------------------------------- format
+
+fun parse_format(name :: Syntax, lines :: List) :: FormatDecl:
+  let fields :: Map:
+    for values(seen :: Map = {}) (l: lines):
+      let (k, spec) = parse_field(l)
+      let key = name_of(k)
+      unless format_fields.contains(key)
+      | static_error("unknown field `" +& key
+                       +& "`; expected date, merchant, amount, memo or id",
+                     k)
+      when seen.has_key(key)
+      | static_error("field `" +& key +& "` is given twice", k)
+      when spec.shape && key != "date"
+      | static_error("only `date` takes `as \"<pattern>\"`", k)
+      when key == "date" && !spec.shape
+      | static_error("`date` needs a pattern, such as `date: column \""
+                       +& spec.column +& "\" as \"MM/DD/YYYY\"`",
+                     k)
+      when spec.negated && key != "amount"
+      | static_error("only `amount` can be `negated`", k)
+      seen ++ { key: spec }
+  for (key: ["date", "merchant", "amount"]):
+    unless fields.has_key(key)
+    | static_error("format `" +& name_of(name) +& "` has no `" +& key +& "` field", name)
+  FormatDecl(name_of(name), name, fields)
+
+fun parse_field(l :: Syntax) :: values(Syntax, FieldSpec):
+  match l
+  | '$(k :: Identifier): column $(c :: String) as $(s :: String)':
+      unless date_patterns.contains(s.unwrap())
+      | static_error("unsupported date pattern \"" +& s.unwrap() +& "\"; expected one of "
+                       +& String.join(for List (p: date_patterns): "\"" +& p +& "\"", ", "),
+                     s)
+      values(k, FieldSpec(c.unwrap(), s.unwrap(), #false, k))
+  | '$(k :: Identifier): column $(c :: String) negated':
+      values(k, FieldSpec(c.unwrap(), #false, #true, k))
+  | '$(k :: Identifier): column $(c :: String)':
+      values(k, FieldSpec(c.unwrap(), #false, #false, k))
+  | ~else:
+      static_error("expected a line like `merchant: column \"Description\"`", head_of(l))
+
+// -------------------------------------------------- malformed forms
+
+// What a form should look like (with its own backquotes).
 fun usage(form :: String) :: String:
   match form
-  | "account": "account <name>: credit | checking | savings"
-  | "person": "person <Name>"
-  | "category": "category <Name>"
+  | "account": "`account <name>: credit | checking | savings`"
+  | "person": "`person <Name>`"
+  | "category": "`category <Name>`"
+  | "load": "`load \"<file>\" using <format> into <account>`, or `load \"<file>\" using <format>:` followed by `\"<key>\" into <account>` lines"
+  | "transactions": "`transactions <name> into <account>:` followed by `txn(...)` lines"
+  | "format": "`format <name>:` followed by `<field>: column \"<Column>\"` lines"
 
 fun malformed(g :: Syntax):
   let head = head_of(g)
   let word = if head is_a Identifier | name_of(head) | #false
   cond
   | word && form_names.contains(word):
-      static_error("malformed " +& word +& " declaration; expected `"
-                     +& usage(word) +& "`",
+      static_error("malformed " +& word +& " declaration; expected " +& usage(word),
                    head)
   | word:
       static_error("unknown declaration `" +& word +& "`", head)

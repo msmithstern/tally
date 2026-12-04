@@ -1,0 +1,12 @@
+#lang tally
+
+// A format without a merchant column.
+
+account card: credit
+account checking: checking
+account savings: savings
+person Sam
+
+format mybank:
+  date: column "D" as "YYYY-MM-DD"
+  amount: column "A"

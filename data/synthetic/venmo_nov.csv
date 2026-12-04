@@ -1,0 +1,14 @@
+Account Statement - (@jamie-doe) ,,,,,,,,,,,,,,,,,,,,,
+Account Activity,,,,,,,,,,,,,,,,,,,,,
+,ID,Datetime,Type,Status,Note,From,To,Amount (total),Amount (tip),Amount (tax),Amount (fee),Tax Rate,Tax Exempt,Funding Source,Destination,Beginning Balance,Ending Balance,Statement Period Venmo Fees,Terminal Location,Year to Date Venmo Fees,Disclaimer
+,,,,,,,,,,,,,,,,$10.50,,,,,
+,4120938475610293847,2026-11-04T19:22:10,Payment,Complete,🍕 pizza night,Jamie Doe,Jordan Kim,- $8.00,,0,,0,,Venmo balance,,,,,Venmo,,
+,4129384756102938475,2026-11-18T12:05:41,Payment,Complete,Thanksgiving groceries 🦃,Jamie Doe,Jordan Kim,- $45.00,,0,,0,,Visa Credit *9012,,,,,Venmo,,
+,4130293847561029384,2026-11-19T08:30:00,Payment,Complete,concert tickets 🎶,Jamie Doe,Taylor Ng,- $60.00,,0,,0,,Capital One Personal Checking *4821,,,,,Venmo,,
+,0412398750918273641,2026-11-26T09:14:52,Payment,Complete,Al Forno 🍝,Sam Lee,Jamie Doe,+ $40.00,,0,,0,,,,,,,Venmo,,
+,4138475610293847561,2026-11-27T18:02:33,Payment,Complete,dinner pt 1,Alex Kim,Jamie Doe,+ $25.00,,0,,0,,,,,,,Venmo,,
+,4138475610293847999,2026-11-27T21:45:07,Payment,Complete,gas money ⛽,Jordan Kim,Jamie Doe,+ $12.00,,0,,0,,,,,,,Venmo,,
+,4140293847561029384,2026-11-29T10:11:12,Standard Transfer,Issued,,,,- $40.00,,,,,,,Capital One *4821,,,,Venmo,,
+,4141029384756102938,2026-11-30T16:20:45,Payment,Complete,dinner pt 2,Alex Kim,Jamie Doe,+ $15.00,,0,,0,,,,,,,Venmo,,
+,,,,,,,,,,,,,,,,,$54.50,$0.00,,$0.00,"In case of errors or questions about your
+        electronic transfers:..."

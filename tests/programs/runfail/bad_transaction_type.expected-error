@@ -1,0 +1,1 @@
+../../fixtures/cap1_bad_type.csv:2: expected Transaction Type Debit or Credit, found `Hold`

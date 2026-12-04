@@ -1,0 +1,7 @@
+#lang tally
+
+// February 30 in a data file.
+
+account card: credit
+
+load "../../fixtures/chase_bad_date.csv" using chase into card

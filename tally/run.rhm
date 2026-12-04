@@ -1,11 +1,18 @@
 #lang rhombus
 
 // Running a Tally program. The module's syntax is parsed again at run
-// time (the static checks already passed at compile time).
+// time (the static checks already passed at compile time); then its
+// data is loaded.
 
 import:
   "ast.rhm" open
   "front.rhm" open
+  "txn.rhm" open
+  "formats.rhm" open
+  "csv_format.rhm" open
+  "csv.rkt" open
+  "values.rkt" open
+  "errors.rkt" open
 
 export:
   run_program
@@ -13,11 +20,76 @@ export:
 fun count(n :: Int, one :: String, many :: String) :: String:
   n +& " " +& (if n == 1 | one | many)
 
-fun run_program(body):
-  let decls = parse_program(body)
-  let accounts = decls.filter(~keep: fun (d): d is_a AccountDecl).length()
-  let people = decls.filter(~keep: fun (d): d is_a PersonDecl).length()
-  let categories = decls.filter(~keep: fun (d): d is_a CategoryDecl).length()
+// The Format for a program's `format` declaration.
+fun csv_format(f :: FormatDecl) :: CsvFormat:
+  fun column(key :: String) :: maybe(String):
+    if f.fields.has_key(key) | f.fields[key].column | #false
+  CsvFormat(column("date"), f.fields["date"].shape,
+            column("merchant"), column("amount"), f.fields["amount"].negated,
+            column("memo"), column("id"))
+
+// The transactions of one `load`. Data files are found relative to the
+// program's directory.
+fun load_file(l :: LoadDecl, formats :: Map, dir) :: List:
+  let fmt :: Format = formats.get(l.format, #false) || library_formats[l.format]
+  let path = data_file(dir, l.path)
+             || run_error("cannot find data file \"" +& l.path +& "\"", l.path_at)
+  let rows = for List (r: csv_read_file(path, l.path)): Row(r[0], r[1])
+  let mapping = for Map (k: l.mapping): values(k.key, k.account.name)
+  fmt.read(Source(l.path, rows, l.into && l.into.name, mapping))
+
+fun load_all(forms :: List, dir) :: List:
+  let formats = for Map (f: forms):
+    keep_when f is_a FormatDecl
+    values(f.name, csv_format(f))
+  for List (f: forms):
+    each t:
+      match f
+      | l :: LoadDecl: load_file(l, formats, dir)
+      | t :: TxnsDecl: t.txns
+      | ~else: []
+    t
+
+// ---------------------------------------------------------- ledger
+
+fun pad_right(s :: String, n :: Int) :: String:
+  s ++ String.make(math.max(0, n - s.length()), Char" ")
+
+// Text on one line, for display (the transaction itself is unchanged).
+fun one_line(s :: String) :: String:
+  s.replace("\r\n", " ", ~all: #true).replace("\n", " ", ~all: #true).replace("\r", " ", ~all: #true)
+
+fun pad_left(s :: String, n :: Int) :: String:
+  String.make(math.max(0, n - s.length()), Char" ") ++ s
+
+// For now, running a program prints its ledger: every transaction,
+// by date, then account, then the order it was loaded in. `T` marks
+// transactions the source itself marks as transfers.
+fun print_ledger(txns :: List):
+  let numbered = for List (t: txns, i: 0..): [t, i]
+  let sorted = numbered.sort(fun ([a :: Transaction, i], [b :: Transaction, j]):
+                               cond
+                               | a.date != b.date: a.date < b.date
+                               | a.account != b.account: a.account < b.account
+                               | ~else: i < j)
+  let width = for values(w = 0) (t: txns): math.max(w, t.account.length())
+  println("Ledger: " +& count(txns.length(), "transaction", "transactions"))
+  for (p: sorted):
+    let t :: Transaction = p[0]
+    println(day_to_iso(t.date) +& "  " +& pad_right(t.account, width)
+              +& "  " +& pad_left(format_cents(t.amount), 9)
+              +& (if t.transfer | " T " | "   ") +& one_line(t.merchant)
+              +& (if t.memo == "" | "" | " | " +& one_line(t.memo)))
+
+fun run_program(body, dir):
+  let forms = parse_program(body)
+  let accounts = forms.filter(~keep: fun (d): d is_a AccountDecl).length()
+  let people = forms.filter(~keep: fun (d): d is_a PersonDecl).length()
+  let categories = forms.filter(~keep: fun (d): d is_a CategoryDecl).length()
   println("Tally program: " +& count(accounts, "account", "accounts") +& ", "
             +& count(people, "person", "people") +& ", "
             +& count(categories, "category", "categories"))
+  let txns = load_all(forms, dir)
+  let has_data = for any (f: forms): f is_a LoadDecl || f is_a TxnsDecl
+  when has_data
+  | print_ledger(txns)

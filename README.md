@@ -20,9 +20,16 @@ Run a program with `racket program.rhm`. Compile it (and run its static
 checks) with `raco make program.rhm`.
 
 ## Status
-Stage 1: declarations of accounts, people and categories, with
-compile-time checks for duplicate names. See `CLAUDE.md` for the full
-plan and `DEVIATIONS.md` for differences from the approved proposal.
+- Stage 1: declarations of accounts, people and categories, with
+  compile-time checks for duplicate names.
+- Stage 2: loading CSV data (`load "file" using <format> into <account>`)
+  with the standard-library formats `chase`, `capital_one` and `venmo`
+  (`tally/formats.rhm`) or a program's own `format`, and inline
+  `transactions`. Running a program prints its ledger. Sample data is in
+  `data/synthetic/` (all fake).
+
+See `CLAUDE.md` for the full plan and `DEVIATIONS.md` for differences
+from the approved proposal.
 
 ## Credits
 `tally/z3.rkt`, `tools/install.rkt` and `tools/check-setup.rkt` are

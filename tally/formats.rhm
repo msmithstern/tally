@@ -1,0 +1,138 @@
+#lang rhombus
+
+// Tally's standard library of bank formats: chase, capital_one, venmo.
+//
+// These are not part of the language. They are ordinary definitions
+// against the Format interface (txn.rhm), the same one a program's own
+// `format` declarations use; they are written in Rhombus because they
+// need more than a column mapping (Venmo's preamble rows, Capital One's
+// Debit/Credit and account numbers).
+//
+// Each converts its source's sign convention to Tally's: money leaving
+// the user is positive, money coming in is negative.
+
+import:
+  "txn.rhm" open
+
+export:
+  library_formats
+
+// ------------------------------------------------------------ Chase card
+//   Transaction Date,Post Date,Description,Category,Type,Amount,Memo
+//   11/04/2026,11/06/2026,MERCHANT,Food & Drink,Sale,-100.00,
+// Purchases are negative, so amounts are negated. Type Payment (paying
+// the card off) is a transfer. Chase's own Category is not used.
+class Chase():
+  implements Format
+  override method read(src :: Source) :: List:
+    let header = src.first_row()
+    let cols = src.columns(header)
+    cols.require(["Transaction Date", "Description", "Type", "Amount", "Memo"])
+    for List (row: src.rows.drop(1)):
+      transaction(~date: src.date(row, cols.get(row, "Transaction Date"), "MM/DD/YYYY"),
+                  ~merchant: cols.get(row, "Description"),
+                  ~memo: cols.get(row, "Memo"),
+                  ~amount: - src.money(row, cols.get(row, "Amount")),
+                  ~account: src.account(row, #false),
+                  ~transfer: cols.get(row, "Type") == "Payment",
+                  ~origin: src.where(row))
+
+// ------------------------------------------------- Capital One (bank)
+//   Account Number,Transaction Description,Transaction Date,
+//   Transaction Type,Transaction Amount,Balance
+// One file may hold several accounts; Account Number (the last 4
+// digits) says which, and the program maps it to a declared account.
+// The number is never stored. Amounts are unsigned: Debit is money
+// out (positive), Credit is money in (negative).
+class CapitalOne():
+  implements Format
+  override method keyed(): #true
+  override method key_problem(key :: String) :: maybe(String):
+    if key.length() == 4 && (for all (c: key): Char.is_numeric(c))
+    | #false
+    | "expected the last 4 digits of an account number, such as \"1234\""
+  override method read(src :: Source) :: List:
+    let header = src.first_row()
+    let cols = src.columns(header)
+    cols.require(["Account Number", "Transaction Description", "Transaction Date",
+                  "Transaction Type", "Transaction Amount", "Balance"])
+    for List (row: src.rows.drop(1)):
+      let account = src.account(row, cols.get(row, "Account Number").trim())
+      let text = cols.get(row, "Transaction Amount").trim()
+      when text.starts_with("-") || text.starts_with("+")
+      | src.fail(row, "expected an unsigned amount, found `" +& text +& "`")
+      let size = src.money(row, text)
+      let amount:
+        match cols.get(row, "Transaction Type").trim()
+        | "Debit": size
+        | "Credit": - size
+        | other: src.fail(row, "expected Transaction Type Debit or Credit, found `"
+                                 +& other +& "`")
+      let balance = cols.get(row, "Balance").trim()
+      transaction(~date: src.date(row, cols.get(row, "Transaction Date"), "MM/DD/YY"),
+                  ~merchant: cols.get(row, "Transaction Description"),
+                  ~amount: amount,
+                  ~account: account,
+                  ~origin: src.where(row),
+                  ~balance: if balance == "" | #false | src.money(row, balance))
+
+// ---------------------------------------------------------------- Venmo
+// Two preamble lines, then a header row (with a leading empty column):
+//   ,ID,Datetime,Type,Status,Note,From,To,Amount (total),...
+// then a beginning-balance row, the transactions, and a summary row
+// whose disclaimer is a quoted field spanning several lines. The
+// balance and summary rows have no ID and are skipped.
+//
+// Amount (total) looks like "- $100.00" (outgoing) or "+ $40.00"
+// (incoming), so it is negated. The merchant is the other party: To for
+// money sent, From for money received. IDs are kept as text (they may
+// have leading zeros).
+//
+// Payment/Complete counts. Standard Transfer/Issued (cashing out to the
+// bank) counts as a transfer. Any other Type, or another Status for a
+// known Type, is a warning and the row is not counted.
+class Venmo():
+  implements Format
+  override method read(src :: Source) :: List:
+    let header:
+      src.rows.find(fun (r :: Row): r.fields.contains("ID") && r.fields.contains("Datetime"))
+        || src.fail(src.first_row(), "no Venmo header row (a row with columns ID and Datetime)")
+    let cols = src.columns(header)
+    cols.require(["ID", "Datetime", "Type", "Status", "Note", "From", "To", "Amount (total)"])
+    let after = src.rows.drop(src.rows.index(header) + 1)
+    for List (row: after):
+      let id = cols.get(row, "ID").trim()
+      skip_when id == ""
+      let type = cols.get(row, "Type").trim()
+      let status = cols.get(row, "Status").trim()
+      let counted:
+        match [type, status]
+        | ["Payment", "Complete"]: #true
+        | ["Standard Transfer", "Issued"]: #true
+        | ["Payment", _] || ["Standard Transfer", _]:
+            src.warn(row, "Venmo " +& type +& " " +& id +& " has status `" +& status
+                            +& "`; not counted")
+            #false
+        | ~else:
+            src.warn(row, "Venmo transaction " +& id +& " has unrecognized type `" +& type
+                            +& "`; not counted")
+            #false
+      keep_when counted
+      let amount = - src.money(row, cols.get(row, "Amount (total)"))
+      let transfer = type == "Standard Transfer"
+      let other = if amount > 0 | cols.get(row, "To") | cols.get(row, "From")
+      transaction(~date: src.date(row, cols.get(row, "Datetime"), "YYYY-MM-DDThh:mm:ss"),
+                  ~merchant: if transfer | type | other,
+                  ~memo: cols.get(row, "Note"),
+                  ~amount: amount,
+                  ~account: src.account(row, #false),
+                  ~id: id,
+                  ~transfer: transfer,
+                  ~origin: src.where(row))
+
+// Format name -> format. A program's own `format` declarations are
+// looked up first.
+def library_formats :: Map:
+  { "chase": Chase(),
+    "capital_one": CapitalOne(),
+    "venmo": Venmo() }

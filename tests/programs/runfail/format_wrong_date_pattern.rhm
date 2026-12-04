@@ -1,0 +1,12 @@
+#lang tally
+
+// A program's format with the wrong date pattern for its file.
+
+account wallet: checking
+
+format mybank:
+  date: column "Posted Date" as "MM/DD/YYYY"
+  merchant: column "Payee"
+  amount: column "Amount"
+
+load "../../fixtures/mybank.csv" using mybank into wallet

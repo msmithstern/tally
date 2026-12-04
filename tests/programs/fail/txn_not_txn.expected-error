@@ -1,0 +1,1 @@
+txn_not_txn.rhm:11:2: expected `txn(date: "YYYY-MM-DD", merchant: "...", amount: 0.00)`

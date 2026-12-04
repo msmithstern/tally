@@ -1,0 +1,7 @@
+#lang tally
+
+// A data file that does not exist.
+
+account card: credit
+
+load "no_such_file.csv" using chase into card

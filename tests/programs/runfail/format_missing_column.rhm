@@ -1,0 +1,12 @@
+#lang tally
+
+// A program's format names a column the file lacks.
+
+account wallet: checking
+
+format mybank:
+  date: column "Posted Date" as "YYYY-MM-DD"
+  merchant: column "Payee"
+  amount: column "Total"
+
+load "../../fixtures/mybank.csv" using mybank into wallet

@@ -1,0 +1,12 @@
+#lang tally
+
+// Inline transactions: whole-dollar and negative amounts (with or
+// without a space after the minus), and optional memo and id.
+
+account checking: checking
+
+transactions extra into checking:
+  txn(date: "2026-11-05", merchant: "Cash from Sam", amount: -40.00, memo: "dinner")
+  txn(date: "2024-02-29", merchant: "Leap day", amount: 12)
+  txn(date: "2026-11-06", merchant: "Refund", amount: - 3.5, id: "R1")
+  txn(memo: "fields in any order", amount: 0.10, merchant: "café", date: "2026-11-06")

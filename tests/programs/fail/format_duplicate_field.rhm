@@ -1,0 +1,14 @@
+#lang tally
+
+// A format field given twice.
+
+account card: credit
+account checking: checking
+account savings: savings
+person Sam
+
+format mybank:
+  date: column "D" as "YYYY-MM-DD"
+  merchant: column "M"
+  merchant: column "P"
+  amount: column "A"

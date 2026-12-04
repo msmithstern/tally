@@ -1,0 +1,1 @@
+malformed_load.rhm:10:0: malformed load declaration; expected `load "<file>" using <format> into <account>`, or `load "<file>" using <format>:` followed by `"<key>" into <account>` lines

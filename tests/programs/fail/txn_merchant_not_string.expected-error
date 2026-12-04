@@ -1,0 +1,1 @@
+txn_merchant_not_string.rhm:11:36: `merchant` must be a string such as "..."

@@ -1,0 +1,11 @@
+#lang tally
+
+// A misspelled inline field.
+
+account card: credit
+account checking: checking
+account savings: savings
+person Sam
+
+transactions extra into checking:
+  txn(date: "2026-11-05", merchant: "X", amount: 1.00, note: "hi")

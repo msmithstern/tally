@@ -1,0 +1,11 @@
+#lang tally
+
+// An inline date that does not exist.
+
+account card: credit
+account checking: checking
+account savings: savings
+person Sam
+
+transactions extra into checking:
+  txn(date: "2026-02-30", merchant: "X", amount: 1.00)

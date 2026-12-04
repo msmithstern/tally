@@ -5,10 +5,19 @@
 ;;   tests/unit/*.rkt, *.rhm       run with `raco test`; must pass
 ;;   tests/programs/pass/X.rhm     must compile (`raco make`) and run
 ;;                                 without error; if X.expected exists,
-;;                                 stdout must equal it
+;;                                 stdout must equal it. Its stderr must
+;;                                 be empty, unless X.expected-warnings
+;;                                 exists: then stderr must contain every
+;;                                 non-empty line of it
 ;;   tests/programs/fail/X.rhm     `raco make` must FAIL, and its error
 ;;                                 output must contain every non-empty
 ;;                                 line of X.expected-error
+;;   tests/programs/runfail/X.rhm  must compile, then FAIL when run, and
+;;                                 its error output must contain every
+;;                                 non-empty line of X.expected-error
+;;
+;; No program's output may contain the synthetic data's account numbers
+;; (Tally never prints them).
 ;;
 ;; Each program runs in its own process. Exits 1 if anything failed.
 
@@ -46,6 +55,17 @@
 
 (define (with-ext f ext) (path-replace-extension f ext))
 
+;; The non-empty lines of `file` that `text` lacks.
+(define (missing-lines file text)
+  (filter (lambda (l) (and (not (string=? (string-trim l) ""))
+                           (not (string-contains? text l))))
+          (file->lines file)))
+
+;; The last-4 account numbers in data/synthetic/cap1_nov.csv.
+(define account-numbers '("4821" "7350"))
+(define (leaked text)
+  (filter (lambda (n) (string-contains? text n)) account-numbers))
+
 (define failures '())
 (define passed 0)
 
@@ -79,12 +99,41 @@
     [else
      (define-values (ran? out err) (run racket (path->string f)))
      (define expected-file (with-ext f #".expected"))
+     (define warnings-file (with-ext f #".expected-warnings"))
      (cond
        [(not ran?) (fail! name (string-append "failed when run:\n" err))]
+       [(pair? (leaked (string-append out err)))
+        (fail! name (format "printed an account number: ~a" (leaked (string-append out err))))]
        [(and (file-exists? expected-file)
              (not (equal? out (file->string expected-file))))
         (fail! name (format "output differs.\nexpected:\n~a\ngot:\n~a"
                             (file->string expected-file) out))]
+       [(and (not (file-exists? warnings-file)) (not (string=? err "")))
+        (fail! name (string-append "unexpected output on stderr:\n" err))]
+       [(and (file-exists? warnings-file) (pair? (missing-lines warnings-file err)))
+        (fail! name (format "warnings lack:\n~a\nstderr was:\n~a"
+                            (string-join (missing-lines warnings-file err) "\n") err))]
+       [else (pass! name)])]))
+
+;; ----- programs that must fail when run -----
+(for ([f (in-list (files-in "programs/runfail" #".rhm"))])
+  (define name (short f))
+  (define expected-file (with-ext f #".expected-error"))
+  (define-values (made? _o make-err) (run raco "make" (path->string f)))
+  (cond
+    [(not made?) (fail! name (string-append "did not compile:\n" make-err))]
+    [(not (file-exists? expected-file))
+     (fail! name (format "missing ~a" (short expected-file)))]
+    [else
+     (define-values (ran? out err) (run racket (path->string f)))
+     (define text (string-append out err))
+     (cond
+       [ran? (fail! name "ran without error, but it should have failed")]
+       [(pair? (leaked text))
+        (fail! name (format "printed an account number: ~a" (leaked text)))]
+       [(pair? (missing-lines expected-file text))
+        (fail! name (format "error output lacks:\n~a\nerror output was:\n~a"
+                            (string-join (missing-lines expected-file text) "\n") text))]
        [else (pass! name)])]))
 
 ;; ----- programs that must be rejected -----
@@ -97,14 +146,15 @@
     [(not (file-exists? expected-file))
      (fail! name (format "missing ~a" (short expected-file)))]
     [else
-     (define wanted (filter (lambda (l) (not (string=? (string-trim l) "")))
-                            (file->lines expected-file)))
      (define text (string-append out err))
-     (define missing (filter (lambda (l) (not (string-contains? text l))) wanted))
-     (if (null? missing)
-         (pass! name)
-         (fail! name (format "error output lacks:\n~a\nerror output was:\n~a"
-                             (string-join missing "\n") text)))]))
+     (define missing (missing-lines expected-file text))
+     (cond
+       [(pair? (leaked text))
+        (fail! name (format "printed an account number: ~a" (leaked text)))]
+       [(pair? missing)
+        (fail! name (format "error output lacks:\n~a\nerror output was:\n~a"
+                            (string-join missing "\n") text))]
+       [else (pass! name)])]))
 
 (printf "\n~a passed, ~a failed\n" passed (length failures))
 (exit (if (null? failures) 0 1))
