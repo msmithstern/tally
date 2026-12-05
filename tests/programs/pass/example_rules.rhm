@@ -1,0 +1,31 @@
+#lang tally
+
+// The declarations, rules and transfer rule of the example program in
+// CLAUDE.md ("Syntax"), copied verbatim. They must compile: no two rules
+// overlap. No data is loaded, so the ledger is empty.
+
+account chase_card: credit
+account checking: checking
+account savings: savings
+person Sam
+person Alex
+category Groceries
+category Dining
+
+account venmo_wallet: checking
+
+// No two rules may overlap (checked with Z3), so each rule excludes the
+// merchants of the others it could otherwise share a transaction with.
+rule groceries:
+  when: (merchant starts_with "TRADER JOE" || merchant contains "WHOLEFDS")
+          && !(merchant contains "CHASE CREDIT CRD")
+  then: Groceries
+
+rule dining:
+  when: (merchant contains "AL FORNO" || memo contains "dinner") && !(amount < 5.00)
+          && !(merchant starts_with "TRADER JOE") && !(merchant contains "WHOLEFDS")
+          && !(merchant contains "CHASE CREDIT CRD")
+  then: Dining
+
+transfer card_payment:
+  when: account == checking && merchant contains "CHASE CREDIT CRD"

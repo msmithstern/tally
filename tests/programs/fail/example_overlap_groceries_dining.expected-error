@@ -1,0 +1,1 @@
+example_overlap_groceries_dining.rhm:20:5: rule `groceries` (line 16) and rule `dining` both match a transaction with

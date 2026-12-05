@@ -81,14 +81,19 @@ load "data/cap1_nov.csv" using capital_one:     // account number never stored
 load "data/venmo_nov.csv" using venmo into venmo_wallet
 
 transactions extra into checking:
-  txn(date: "2026-11-05", merchant: "Cash from Sam", amount: -40.00, memo: "dinner")
+  txn(date: "2026-11-05", merchant: "Cash from Alex", amount: -40.00, memo: "dinner")
 
+// No two rules may overlap (checked with Z3), so each rule excludes the
+// merchants of the others it could otherwise share a transaction with.
 rule groceries:
-  when: merchant starts_with "TRADER JOE" || merchant contains "WHOLEFDS"
+  when: (merchant starts_with "TRADER JOE" || merchant contains "WHOLEFDS")
+          && !(merchant contains "CHASE CREDIT CRD")
   then: Groceries
 
 rule dining:
   when: (merchant contains "AL FORNO" || memo contains "dinner") && !(amount < 5.00)
+          && !(merchant starts_with "TRADER JOE") && !(merchant contains "WHOLEFDS")
+          && !(merchant contains "CHASE CREDIT CRD")
   then: Dining
 
 transfer card_payment:
@@ -102,9 +107,9 @@ split dinner:
   share Alex: 40.00
 
 settle dinner.Sam: id == "4012345678901234567"
-settle dinner.Alex: account == checking && merchant == "Cash from Sam"
+settle dinner.Alex: account == checking && merchant == "Cash from Alex"
 
-period paycheck: deposits where memo contains "PAYROLL"
+period paycheck: deposits where merchant contains "PAYROLL"
 limit Dining <= 300.00 per month
 report monthly: spending by category per month
 export ledger to "out/ledger.csv"
@@ -250,6 +255,13 @@ Case-insensitive. Both the field values and the predicate literals are normalize
 - Effective amount = charge minus linked reimbursements. Raw amount unchanged.
 - Queries: outstanding balance per person.
 
+### Settled reimbursements (decided 2026-12-05)
+- A transaction linked by `settle` counts only through its charge's effective amount: it is not categorized, not in any aggregate, and never reported as uncategorized. The ledger shows it as settling `<split>.<person>`.
+- If a rule (category or transfer) also matches a settled transaction: compile/run warning, rule ignored for it.
+- The reduction belongs to the charge's period (a December payback for a November charge reduces November).
+- Refunds (inflows not linked by `settle`) keep their rule's category and reduce that category's spending.
+Stage 6 tests: a settled reimbursement that a rule also matches (warning, counted once), and a December payback for a November charge (reduces November).
+
 ### Periods and aggregates
 - Calendar periods: week, month, year.
 - Paycheck windows: periods between deposits matching a rule (event-defined, not calendar-defined). Lower priority; may be cut.
@@ -296,7 +308,7 @@ Warnings:
 - Unlinked reimbursements
 
 Error messages use domain terms and point to the source location, e.g. "rules `groceries` and `shopping` both match merchant \"TRADER JOE'S\"".
-- TODO (low priority, before stage 10): suppress Racket's stack trace ("context...:") after Tally errors, so errors show only the domain message.
+- TODO (low priority, before stage 10 (demos)): suppress Racket's stack trace ("context...:") after Tally errors, so errors show only the domain message.
 
 ## Build order
 1. Project skeleton, `make` build, test harness, adapted z3.rkt with its own test, compile-time check spike
@@ -307,11 +319,11 @@ Error messages use domain terms and point to the source location, e.g. "rules `g
 6. Split / settle + checks + outstanding balances
 7. Periods and aggregates (paycheck windows last)
 8. Limits + warnings
-9. Lean 4 model of the core (see below). Timebox ~3 hours.
-10. CSV export
-11. Demo programs and synthetic data for the video
+9. CSV export
+- Then: Lean 4 model of the core (see below): theorems 1–2 required, 3 optional. Timebox ~3 hours.
+10. Demo programs and synthetic data for the video
 
-### Stage 9: Lean model (`lean/`, no Mathlib)
+### Lean model (after stage 9; `lean/`, no Mathlib)
 A small model of the core: transactions (amounts as `Int` cents), predicates and their evaluation, categorization, splits/settles and effective amount, and (optionally) dedup. Show the user the theorem statements (and the model definitions they depend on) BEFORE writing proofs.
 Required theorems:
 1. If no two categorization rules overlap (for distinct rules r1, r2 and every transaction t, not both match t), every transaction gets at most one category.
@@ -327,6 +339,12 @@ Points to settle when stating them:
 - Is modeling the overlap checker on the Pricing Rules verifier acceptable?
 - Graders' environment for `make` (Racket version, Z3 installed?). Z3 is now needed at compile time.
 - Is synthetic data fine for the demo video?
+
+Decide at the named stage (ask the user, don't invent):
+- Stage 8: what "negative limits" means (the approved proposal promises "spending limits or negative limits").
+- Stage 8: negative savings balance (the proposal promises it). Option: declare an opening balance per savings account and check the running balance from transactions, rather than relying on capital_one's Balance column (not in the record). Otherwise cut it and log the cut in DEVIATIONS.md.
+- Stage 8: define "unlinked reimbursement" so the warning doesn't fire on every refund and paycheck.
+- Sunday, DEVIATIONS.md: the Lean caveat (proves the no-overlap property, not that the Z3 encoding is faithful); Z3 is required to build; every cut feature; any change to limits.
 
 ## Known deviations to log in DEVIATIONS.md
 - Syntax: ad hoc C-like syntax replaced with Rhombus/Shrubbery, per the final assignment.

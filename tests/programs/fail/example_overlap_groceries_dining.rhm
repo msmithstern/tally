@@ -1,0 +1,22 @@
+#lang tally
+
+// The example program's original rules (before the 2026-12-05 rewrite),
+// one overlapping pair per file. A WHOLEFDS charge with memo "dinner" of at least $5.00 matches both.
+
+account chase_card: credit
+account checking: checking
+account savings: savings
+person Sam
+person Alex
+category Groceries
+category Dining
+
+account venmo_wallet: checking
+
+rule groceries:
+  when: merchant starts_with "TRADER JOE" || merchant contains "WHOLEFDS"
+  then: Groceries
+
+rule dining:
+  when: (merchant contains "AL FORNO" || memo contains "dinner") && !(amount < 5.00)
+  then: Dining
