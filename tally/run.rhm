@@ -104,6 +104,24 @@ fun print_ledger(txns :: List, category_of :: Function):
               +& "  " +& pad_right(cats[t], cat_width) +& "  " +& one_line(t.merchant)
               +& (if t.memo == "" | "" | " | " +& one_line(t.memo)))
 
+// A stand-in until stage 7's aggregates: the total of every categorized
+// transaction except transfers (refunds, being negative, reduce it), with
+// each category's total, and how many transactions no rule matched (not
+// counted).
+fun print_spending(txns :: List, category_of :: Function):
+  let (totals, uncategorized):
+    for values(totals :: Map = {}, n = 0) (t: txns):
+      match category_of(t)
+      | #false: values(totals, n + 1)
+      | "Transfer": values(totals, n)
+      | c: values(totals ++ { c: totals.get(c, 0) + t.amount }, n)
+  let total = for values(s = 0) ((_, v): totals): s + v
+  let parts = for List (c: totals.keys().sort()): c +& " " +& format_cents(totals[c])
+  println("Spending (excluding transfers): " +& format_cents(total)
+            +& (if parts.length() == 0 | "" | " (" +& String.join(parts, ", ") +& ")")
+            +& "; " +& count(uncategorized, "uncategorized transaction", "uncategorized transactions")
+            +& " not counted")
+
 fun run_program(body, dir):
   let forms = parse_program(body)
   let accounts = forms.filter(~keep: fun (d): d is_a AccountDecl).length()
@@ -126,4 +144,6 @@ fun run_program(body, dir):
     keep_when f is_a AccountDecl
     values(f.name, f.kind)
   when has_data
-  | print_ledger(txns, fun (t): categorize(t, rules, kind_of))
+  | let cats = for Map (t: txns): values(t, categorize(t, rules, kind_of))
+    print_ledger(txns, fun (t): cats[t])
+    print_spending(txns, fun (t): cats[t])

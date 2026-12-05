@@ -36,6 +36,64 @@ checks) with `raco make program.rhm`.
 - Stage 4: `dedup <account> by [fields]` removes copies from
   overlapping exports, counting per file so real repeated purchases in
   one export are kept.
+- Stage 5: transfers and refunds. Money moving between your own
+  accounts is `Transfer` and never counts as spending; refunds are
+  negative and reduce their category. Running a program ends with a
+  spending line (a stand-in until per-period reports exist): the total
+  of every categorized transaction except transfers, per category, and
+  how many transactions no rule matched.
+
+## Writing rules
+No transaction may match two rules (Z3 checks every pair when the
+program compiles), so rules have to be disjoint. Two habits make that
+easy:
+- **Name the account** (`account == chase_card && ...`). Rules about
+  different accounts can never overlap.
+- **Prefer `starts_with` to `contains`.** Bank descriptions start with
+  the merchant; two prefixes that don't extend each other are disjoint,
+  while two `contains` conditions overlap (a merchant can contain both).
+
+### Transfers that need a rule
+Some transfers are marked by the bank export itself: a Chase card
+payment (Type `Payment`) and a Venmo cash-out (Standard Transfer) are
+`Transfer` without any rule, and rules are not applied to them. The
+other side of each, and every Venmo funding leg, needs a `transfer`
+rule. With the standard formats:
+```
+// Checking side of a Chase card payment.
+transfer card_payment:
+  when: account == checking && merchant starts_with "WITHDRAWAL FROM CHASE CREDIT CRD"
+
+// A Venmo payment paid by card or checking appears twice; the Venmo row
+// is the spending, the funding charge is a transfer.
+transfer venmo_from_card:
+  when: account == chase_card && merchant starts_with "VENMO *"
+transfer venmo_from_checking:
+  when: account == checking && merchant starts_with "WITHDRAWAL FROM VENMO PAYMENT"
+
+// Checking side of a Venmo cash-out.
+transfer venmo_cashout:
+  when: account == checking && merchant starts_with "DEPOSIT FROM VENMO CASHOUT"
+
+// Moves between checking and savings: both legs.
+transfer savings_moves:
+  when: (account == checking && merchant starts_with "WITHDRAWAL TO SAVINGS")
+          || (account == savings && merchant starts_with "DEPOSIT FROM CHECKING")
+```
+A funding rule written too broadly (`merchant contains "VENMO"` with no
+account) overlaps the rules for spending from the Venmo account, and
+compiling says so.
+
+### Refunds and amount floors
+A refund is negative (money coming back), so a rule meant to skip small
+purchases with `!(amount < 5.00)` also skips every refund, which then
+stays uncategorized. To keep refunds, exclude only small purchases:
+```
+rule shopping:
+  when: account == chase_card && merchant starts_with "AMAZON"
+          && !(amount >= 0.00 && amount < 5.00)
+  then: Shopping
+```
 
 See `CLAUDE.md` for the full plan and `DEVIATIONS.md` for differences
 from the approved proposal.

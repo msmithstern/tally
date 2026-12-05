@@ -289,6 +289,11 @@ Implemented in stage 3:
 
 Implemented in stage 4: static dedup errors (see Dedup).
 
+Implemented in stage 5 (decided 2026-12-05):
+- No new mechanism: source-marked transfers, `transfer` rules and the overlap check (stage 3) already classify every double-counting pattern. `tests/programs/pass/transfers_refunds.rhm` shows each one end to end (Chase-funded Venmo by an explicit `transfer` rule on chase_card), plus a refund (Chase Return, negative) reducing Shopping. Fail test: a funding rule written too broadly overlaps a spending rule.
+- Running a program ends with `Spending (excluding transfers): X (Category total, ...); N uncategorized transactions not counted`: the sum of categorized non-Transfer amounts. A stand-in until stage 7's aggregates replace it.
+- Not done (decided): no warning for an unpaired transfer leg. README documents the refund pitfall with amount floors (`!(amount >= 0.00 && amount < 5.00)` keeps refunds) instead of a check.
+
 Static (compile-time) errors:
 - Overlapping rules (Z3)
 - Dedup key field not in the transaction record
@@ -344,6 +349,7 @@ Points to settle when stating them:
 Decide at the named stage (ask the user, don't invent):
 - Stage 8: what "negative limits" means (the approved proposal promises "spending limits or negative limits").
 - Stage 8: negative savings balance (the proposal promises it). Option: declare an opening balance per savings account and check the running balance from transactions, rather than relying on capital_one's Balance column (not in the record). Otherwise cut it and log the cut in DEVIATIONS.md.
+- Stage 7: income. A user category for paychecks (e.g. `Income`) holds negative amounts, so it is subtracted from spending totals (stage 5's spending line shows -4366.41 for `tests/programs/pass/rules.rhm`) and would trip the "negative category spending" warning every period. Options: a built-in `Income` category (like Transfer) excluded from spending; or leave income uncategorized.
 - Stage 8: define "unlinked reimbursement" so the warning doesn't fire on every refund and paycheck.
 - Sunday, DEVIATIONS.md: the Lean caveat (proves the no-overlap property, not that the Z3 encoding is faithful); Z3 is required to build; every cut feature; any change to limits.
 

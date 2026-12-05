@@ -1,0 +1,18 @@
+#lang tally
+
+// A funding-leg transfer rule written too broadly: `merchant contains
+// "VENMO"` on any account also matches money sent from the Venmo account
+// itself to someone called "Venmo...", which `venmo_spending` counts as
+// spending. Scope the transfer to the funding account instead
+// (`account == chase_card && merchant starts_with "VENMO *"`).
+
+account chase_card: credit
+account venmo_wallet: checking
+category Shopping
+
+rule venmo_spending:
+  when: account == venmo_wallet && amount > 0.00
+  then: Shopping
+
+transfer venmo_funding:
+  when: merchant contains "VENMO"
