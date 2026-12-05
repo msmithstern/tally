@@ -1,0 +1,19 @@
+#lang tally
+
+// The overlap check splits each rule at its `||`s into cases and asks Z3
+// about each pair of cases. Here one case pair is undecided and the
+// other is impossible, so compiling warns that the overlap could not be
+// ruled out. (The .env points TALLY_Z3 at a fake z3 that answers
+// "unknown" to any query mentioning UNDECIDED.)
+
+account checking: checking
+category Groceries
+category Refunds
+
+rule groceries:
+  when: amount > 0.00
+  then: Groceries
+
+rule refunds:
+  when: merchant contains "UNDECIDED" || amount < 0.00
+  then: Refunds

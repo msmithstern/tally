@@ -1,0 +1,18 @@
+#lang tally
+
+// A case pair that overlaps is an error even when another case pair of
+// the same two rules is undecided (asked first, here). (The .env points
+// TALLY_Z3 at a fake z3 that answers "unknown" to any query mentioning
+// UNDECIDED.)
+
+account checking: checking
+category Groceries
+category Shopping
+
+rule groceries:
+  when: merchant contains "UNDECIDED" || merchant contains "MARKET"
+  then: Groceries
+
+rule shopping:
+  when: merchant contains "MARKET" && amount > 20.00
+  then: Shopping

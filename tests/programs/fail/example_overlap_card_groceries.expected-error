@@ -1,0 +1,1 @@
+example_overlap_card_groceries.rhm:19:5: transfer rule `card_payment` (line 16) and rule `groceries` both match a transaction with

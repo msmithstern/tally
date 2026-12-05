@@ -4,8 +4,9 @@
 // and transfer rules alike). It runs at compile time.
 //
 // Modeled on the Pricing Rules starter kit (reference/dsl1-starter,
-// pricing/encode.rhm and pricing/verifier.rhm): one Z3 query per pair
-// of rules, asking whether both predicates can hold of one transaction;
+// pricing/encode.rhm and pricing/verifier.rhm): for each pair of rules,
+// Z3 is asked whether both predicates can hold of one transaction (one
+// query per pair of the rules' `||`-free cases; see "splitting" below);
 // an "unknown" answer is retried under other random seeds; and a model
 // Z3 finds is replayed through the interpreter (pred.rhm's eval_pred)
 // before it is reported.
@@ -43,6 +44,8 @@ export:
   check_overlaps
   pred_smt
   as_key
+  nnf
+  case_pairs
 
 def seconds = 10
 // As in the Pricing verifier: an "unknown" may depend on Z3's random
@@ -84,6 +87,62 @@ fun pred_smt(p :: Pred, index :: Map, kinds :: List) :: String:
       | []: "false"
       | [one]: one
       | ~else: "(or " +& String.join(is, " ") +& ")"
+
+// ------------------------------------------------- splitting into cases
+//
+// Z3's string solver can time out on a disjunction of text conditions
+// even when each disjunct alone is decided at once (e.g. `merchant
+// contains "CHASE CREDIT CRD"` against `merchant starts_with "TRADER
+// JOE" || merchant contains "WHOLEFDS"`). So each rule's condition is put
+// in negation normal form (negations pushed down to the atoms, so
+// `!(x && y)` becomes `!x || !y`) and split at its `||`s into cases,
+// each a conjunction of atoms and negated atoms. The rule matches a
+// transaction iff one of its cases does, so two rules overlap iff some
+// pair of cases (one from each) can hold together. Each case pair is
+// asked separately.
+
+// Negation normal form. `neg` says whether `p` is under a `!`.
+fun nnf(p :: Pred, neg :: Boolean) :: Pred:
+  match p
+  | PNot(a): nnf(a, !neg)
+  | PAnd(l, r):
+      if neg | POr(nnf(l, #true), nnf(r, #true)) | PAnd(nnf(l, #false), nnf(r, #false))
+  | POr(l, r):
+      if neg | PAnd(nnf(l, #true), nnf(r, #true)) | POr(nnf(l, #false), nnf(r, #false))
+  | atom: (if neg | PNot(atom) | atom)
+
+// How many cases an NNF condition splits into (computed before building
+// them, since a conjunction of disjunctions multiplies).
+fun case_count(p :: Pred) :: Int:
+  match p
+  | PAnd(l, r): case_count(l) * case_count(r)
+  | POr(l, r): case_count(l) + case_count(r)
+  | ~else: 1
+
+// The cases of an NNF condition: a list of `||`-free conditions whose
+// disjunction is `p`.
+fun cases_of(p :: Pred) :: List:
+  match p
+  | PAnd(l, r):
+      for List (x: cases_of(l)):
+        each y: cases_of(r)
+        PAnd(x, y)
+  | POr(l, r): cases_of(l) ++ cases_of(r)
+  | atom: [atom]
+
+// Above this many case pairs for one pair of rules, the two whole
+// conditions are asked in one query instead.
+def max_case_pairs = 64
+
+// The pairs of conditions to ask Z3 about for rules `a` and `b`.
+fun case_pairs(a :: Pred, b :: Pred) :: List:
+  let na = nnf(a, #false)
+  let nb = nnf(b, #false)
+  if case_count(na) * case_count(nb) > max_case_pairs
+  | [[a, b]]
+  | for List (x: cases_of(na)):
+      each y: cases_of(nb)
+      [x, y]
 
 fun query(a :: Pred, b :: Pred, index :: Map, kinds :: List) :: String:
   "(declare-const merchant String)\n"
@@ -192,6 +251,22 @@ fun describe(r :: RuleDecl) :: String:
 
 // ------------------------------------------------------------ the check
 
+// Asks about each case pair in turn. A sat case pair is an overlap,
+// whatever the other pairs answer (later pairs are not asked). Only if
+// no pair is sat does an unknown one make the answer GaveUp (the first
+// such reason); if every pair is unsat, the rules never overlap.
+fun ask_cases(pairs :: List, index :: Map, kinds :: List, at :: Syntax):
+  let (result, gave_up):
+    for values(result = #false, gave_up = #false):
+      each [x, y]: pairs
+      break_when result
+      match ask(query(x, y, index, kinds), at)
+      | s :: Sat: values(s, gave_up)
+      | s :: Skipped: values(s, gave_up)
+      | g :: GaveUp: values(#false, gave_up || g)
+      | _ :: Unsat: values(#false, gave_up)
+  result || gave_up || Unsat()
+
 fun check_overlaps(rules :: List, accounts :: List):
   when rules.length() >= 2
   | let index = for Map (a: accounts, i: 0..): values(a.name, i)
@@ -202,7 +277,7 @@ fun check_overlaps(rules :: List, accounts :: List):
       let a :: RuleDecl = rules[i]
       let b :: RuleDecl = rules[j]
       let pair = describe(a) +& " (line " +& line_of(a.at) +& ") and " +& describe(b)
-      match ask(query(a.pred, b.pred, index, kinds), b.at)
+      match ask_cases(case_pairs(a.pred, b.pred), index, kinds, b.at)
       | _ :: Unsat: #void
       | _ :: Skipped: #void
       | g :: GaveUp:

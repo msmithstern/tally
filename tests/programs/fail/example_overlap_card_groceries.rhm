@@ -1,0 +1,21 @@
+#lang tally
+
+// The example program's original rules (before the 2026-12-05 rewrite),
+// one overlapping pair per file. A checking row whose merchant starts with TRADER JOE and contains CHASE CREDIT CRD matches both.
+
+account chase_card: credit
+account checking: checking
+account savings: savings
+person Sam
+person Alex
+category Groceries
+category Dining
+
+account venmo_wallet: checking
+
+transfer card_payment:
+  when: account == checking && merchant contains "CHASE CREDIT CRD"
+
+rule groceries:
+  when: merchant starts_with "TRADER JOE" || merchant contains "WHOLEFDS"
+  then: Groceries

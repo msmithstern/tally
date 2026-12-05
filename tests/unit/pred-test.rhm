@@ -82,6 +82,25 @@ check smt('account is savings') ~is "false"
 check smt('account is credit') ~is "(= account 0)"
 
 // Z3 strings may contain lowercase letters; keys never do.
+// ------------------------------------------------ splitting into cases
+
+fun p(s :: Syntax) :: Pred: parse_pred(s)
+// Negation normal form: negations end up only on atoms.
+check nnf(p('!(memo == "A" && memo == "B")'), #false) ~is POr(PNot(A), PNot(B))
+check nnf(p('!(memo == "A" || !memo == "B")'), #false) ~is PAnd(PNot(A), B)
+check nnf(p('!(!memo == "A")'), #false) ~is A
+// `!(x && y)` is split too.
+check case_pairs(p('!(memo == "A" && memo == "B")'), p('memo == "C"')) ~is [[PNot(A), C], [PNot(B), C]]
+// Conjunctions of disjunctions multiply out; one side's cases pair with the other's.
+def AC = PAnd(A, C)
+def BC = PAnd(B, C)
+check case_pairs(p('(memo == "A" || memo == "B") && memo == "C"'), p('memo == "D" || memo == "A"')) ~is [[AC, D], [AC, A], [BC, D], [BC, A]]
+// More than 64 case pairs: the whole conditions are asked in one query.
+block:
+  let wide = p('memo == "A" || memo == "B" || memo == "C" || memo == "D" || memo == "A" || memo == "B" || memo == "C" || memo == "D" || memo == "A"')
+  check case_pairs(wide, wide) ~is [[wide, wide]]
+  check case_pairs(wide, A).length() ~is 9
+
 check as_key("TRADER joe", ["TRADER"]) ~is "TRADER ###"
 check as_key("a#b", ["#"]) ~is "_#_"
 check as_key("ÉCOLE é", []) ~is "ÉCOLE #"

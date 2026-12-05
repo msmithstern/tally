@@ -1,0 +1,1 @@
+overlap_case_sat.rhm:16:5: rule `groceries` (line 12) and rule `shopping` both match a transaction with

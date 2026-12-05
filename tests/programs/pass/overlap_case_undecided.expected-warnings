@@ -1,0 +1,1 @@
+overlap_case_undecided.rhm:17:5: could not rule out an overlap between rule `groceries` (line 13) and rule `refunds`: Z3 could not decide it in 4 attempts (fake z3 for tests). A transaction that matches both is an error when the program runs.
