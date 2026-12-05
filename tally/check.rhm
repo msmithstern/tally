@@ -127,7 +127,17 @@ fun check_program(forms :: List):
     | l :: LoadDecl: check_load(l, formats, names)
     | t :: TxnsDecl: check_account(t.account, names)
     | r :: RuleDecl: check_rule(r, names)
+    | d :: DedupDecl: check_account(d.account, names)
     | ~else: #void
+  // One dedup per account.
+  for values(seen :: Map = {}):
+    each d: forms
+    keep_when d is_a DedupDecl
+    match seen.get(d.account.name, #false)
+    | prev :: DedupDecl:
+        static_error("`" +& d.account.name +& "` already has a dedup at line " +& line_of(prev.at),
+                     d.at)
+    | ~else: seen ++ { d.account.name: d }
   // Last, because it runs Z3: no two rules (category or transfer) overlap.
   let rules = forms.filter(~keep: fun (f): f is_a RuleDecl)
   check_unique(rules, "rule")

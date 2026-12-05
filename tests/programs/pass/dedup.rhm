@@ -1,0 +1,17 @@
+#lang tally
+
+// Dedup across overlapping exports. chase_dec.csv repeats the 11/28
+// Trader Joe's row from chase_nov.csv: one copy is dropped. Checking is
+// not deduplicated (no `dedup` for it).
+
+account chase_card: credit
+account checking: checking
+
+load "../../../data/synthetic/chase_nov.csv" using chase into chase_card
+load "../../../data/synthetic/chase_dec.csv" using chase into chase_card
+
+dedup chase_card by [date, merchant, amount, memo]
+
+transactions extra into checking:
+  txn(date: "2026-11-05", merchant: "Cash", amount: -40.00)
+  txn(date: "2026-11-05", merchant: "Cash", amount: -40.00)

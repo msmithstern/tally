@@ -1,0 +1,10 @@
+#lang tally
+
+// Two dedups for one account.
+
+account card: credit
+account checking: checking
+person Sam
+
+dedup card by [date, amount]
+dedup card by [date, merchant, amount]

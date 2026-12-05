@@ -1,0 +1,71 @@
+#lang rhombus
+
+// Dedup: `dedup <account> by [fields]`.
+//
+// Overlapping exports repeat rows. Two rows of one account are copies
+// if they are equal on every key field (text fields compared as their
+// uppercase keys, as rules match). But one file can also hold real
+// repeats (two $5.95 coffees on one day), so dedup counts per file:
+//
+//   For each key, the account keeps as many rows as the file (load or
+//   `transactions` block) that has the most rows with that key.
+//
+// Files are taken in load order. A file keeps only the rows with a key
+// beyond what earlier files already supplied, so when copies differ in
+// a field outside the key, the row from the earliest-loaded file is the
+// one kept. Within a file, rows keep their file order; for a key that an
+// earlier file supplied n times, a later file's first n rows with that
+// key are the ones dropped.
+
+import:
+  "txn.rhm" open
+
+export:
+  dedup_sources
+  key_fields
+
+// Fields a dedup key may use (`account` is the same for every row of
+// one dedup, so it is not one of them).
+def key_fields = ["date", "merchant", "amount", "memo", "id"]
+
+fun key_of(t :: Transaction, fields :: List) :: List:
+  for List (f: fields):
+    match f
+    | "date": t.date
+    | "merchant": t.merchant_key
+    | "amount": t.amount
+    | "memo": t.memo_key
+    | "id": t.id && t.id.upcase()
+
+// `sources`: the transactions of each file, in load order.
+// `keys`: account name -> its key fields (accounts without a dedup are
+// not deduplicated).
+// Returns the kept transactions, in load order, and a map from account
+// to the number of rows dropped.
+fun dedup_sources(sources :: List, keys :: Map) :: values(List, Map):
+  let (kept, _, dropped) = dedup_loop(sources, keys)
+  values(kept, dropped)
+
+// -> values(kept, supplied, dropped); `supplied` maps [account, key] to
+// the most rows any file so far has had with that key.
+fun dedup_loop(sources :: List, keys :: Map):
+  for values(kept :: List = [], supplied :: Map = {}, dropped :: Map = {}):
+    each src: sources
+    // n = how many rows with this key this file has had so far.
+    let (out, seen, dropped2):
+      for values(out :: List = [], seen :: Map = {}, d :: Map = dropped):
+        each t: src
+        match keys.get(t.account, #false)
+        | fields :: List:
+            let k = [t.account, key_of(t, fields)]
+            let n = seen.get(k, 0) + 1
+            if n > supplied.get(k, 0)
+            | values(out.add(t), seen ++ { k: n }, d)
+            | values(out, seen ++ { k: n }, d ++ { t.account: d.get(t.account, 0) + 1 })
+        | ~else:
+            values(out.add(t), seen, d)
+    let supplied2:
+      for values(s :: Map = supplied):
+        each (k, n) in seen
+        s ++ { k: math.max(n, s.get(k, 0)) }
+    values(kept ++ out, supplied2, dropped2)

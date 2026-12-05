@@ -1,0 +1,40 @@
+#lang rhombus
+
+// Tests for tally/dedup.rhm: per-file counting, keeping the earliest
+// file's row, and accounts without a dedup.
+
+import:
+  lib("tally/dedup.rhm") open
+  lib("tally/txn.rhm") open
+
+fun t(merchant :: String, ~memo: memo :: String = "", ~account: account :: String = "card",
+      ~from: from :: String = "f") :: Transaction:
+  transaction(~date: 100, ~merchant: merchant, ~memo: memo, ~amount: 595,
+              ~account: account, ~origin: from)
+
+fun run(sources :: List, keys :: Map) :: List:
+  let (kept, _) = dedup_sources(sources, keys)
+  for List (x: kept): [x.merchant, x.memo, x.origin]
+
+def by_merchant = { "card": ["date", "merchant", "amount"] }
+
+// A file's own repeats are kept.
+check run([[t("A"), t("A")]], by_merchant) ~is [["A", "", "f"], ["A", "", "f"]]
+// Max per file: 2 then 3 keeps 3; 3 then 2 keeps 3.
+check run([[t("A", ~from: "1"), t("A", ~from: "1")],
+           [t("A", ~from: "2"), t("A", ~from: "2"), t("A", ~from: "2")]], by_merchant).length() ~is 3
+check run([[t("A", ~from: "1"), t("A", ~from: "1"), t("A", ~from: "1")],
+           [t("A", ~from: "2"), t("A", ~from: "2")]], by_merchant).length() ~is 3
+// The earliest-loaded file's row is kept when non-key fields differ;
+// text keys ignore case.
+check run([[t("Books", ~memo: "gift", ~from: "1")], [t("BOOKS", ~memo: "other", ~from: "2")]], by_merchant) ~is [["Books", "gift", "1"]]
+// A later file adds only the excess, and keeps its own later rows.
+check run([[t("A", ~from: "1")], [t("A", ~memo: "x", ~from: "2"), t("A", ~memo: "y", ~from: "2")]], by_merchant) ~is [["A", "", "1"], ["A", "y", "2"]]
+// Memo in the key: rows differing in memo are not copies.
+check run([[t("A", ~memo: "x")], [t("A", ~memo: "y")]], { "card": ["merchant", "memo"] }).length() ~is 2
+// Accounts without a dedup are untouched.
+check run([[t("A", ~account: "cash")], [t("A", ~account: "cash")]], by_merchant).length() ~is 2
+// Dropped counts are per account.
+block:
+  let (_, dropped) = dedup_sources([[t("A"), t("B", ~account: "cash")], [t("A"), t("B", ~account: "cash")]], by_merchant)
+  check dropped ~is { "card": 1 }

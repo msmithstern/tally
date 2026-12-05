@@ -1,0 +1,9 @@
+#lang tally
+
+// A field that is not in the transaction record.
+
+account card: credit
+account checking: checking
+person Sam
+
+dedup card by [date, merchent, amount]

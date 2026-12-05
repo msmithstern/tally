@@ -1,0 +1,9 @@
+#lang tally
+
+// A dedup without `by`.
+
+account card: credit
+account checking: checking
+person Sam
+
+dedup card [date, amount]

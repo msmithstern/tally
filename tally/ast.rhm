@@ -9,7 +9,7 @@ import:
 
 export:
   Decl AccountDecl PersonDecl CategoryDecl
-  AccountRef LoadDecl KeyLine TxnsDecl FormatDecl FieldSpec RuleDecl
+  AccountRef LoadDecl KeyLine TxnsDecl FormatDecl FieldSpec RuleDecl DedupDecl
   account_kinds builtin_categories format_fields
 
 // Declarations of names. Accounts, people and categories share one
@@ -74,3 +74,6 @@ class RuleDecl(name :: String,
                category :: String,
                category_at :: maybe(Syntax),
                transfer :: Boolean)
+
+// `dedup <account> by [<field>, ...]`. `at` is the `dedup` keyword.
+class DedupDecl(account :: AccountRef, at :: Syntax, fields :: List)

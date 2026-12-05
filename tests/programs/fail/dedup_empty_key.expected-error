@@ -1,0 +1,1 @@
+dedup_empty_key.rhm:9:0: a dedup key needs at least one field, such as `[date, merchant, amount]`

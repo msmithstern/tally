@@ -18,6 +18,7 @@ import:
   "values.rkt" open
   "errors.rkt" open
   "pred.rhm" open
+  "dedup.rhm" open
 
 export:
   parse_program
@@ -25,7 +26,7 @@ export:
 
 // Every form the language has (so far), for error messages.
 def form_names = ["account", "person", "category", "load", "transactions", "format",
-                  "rule", "transfer"]
+                  "rule", "transfer", "dedup"]
 
 fun name_of(id :: Syntax) :: String:
   to_string(id.unwrap())
@@ -72,6 +73,8 @@ fun parse_form(g :: Syntax):
       parse_rule(name, [clause, ...], #false)
   | 'transfer $(name :: Identifier): $(clause :: Group); ...':
       parse_rule(name, [clause, ...], #true)
+  | '$(kw :: Identifier) $(acct :: Identifier) by [$(f :: Group), ...]' when name_of(kw) == "dedup":
+      parse_dedup(kw, acct, [f, ...])
   | ~else:
       malformed(g)
 
@@ -221,6 +224,27 @@ fun parse_rule(name :: Syntax, clauses :: List, transfer :: Boolean) :: RuleDecl
   | RuleDecl(name_of(name), name, pred, "Transfer", #false, #true)
   | RuleDecl(name_of(name), name, pred, name_of(found["then"]), found["then"], #false)
 
+// ----------------------------------------------------------- dedup
+
+fun parse_dedup(kw :: Syntax, acct :: Syntax, groups :: List) :: DedupDecl:
+  when groups.length() == 0
+  | static_error("a dedup key needs at least one field, such as `[date, merchant, amount]`", kw)
+  let fields:
+    for values(fs :: List = []) (g: groups):
+      let f = head_of(g)
+      let name:
+        match g
+        | '$(i :: Identifier)': name_of(i)
+        | ~else: static_error("expected a field name such as `merchant`", f)
+      when name == "account"
+      | static_error("`account` is the same for every row of one dedup; leave it out of the key", f)
+      unless key_fields.contains(name)
+      | static_error("unknown field `" +& name +& "`; expected date, merchant, amount, memo or id", f)
+      when fs.contains(name)
+      | static_error("field `" +& name +& "` is given twice", f)
+      fs.add(name)
+  DedupDecl(AccountRef(name_of(acct), acct), kw, fields)
+
 // -------------------------------------------------- malformed forms
 
 // What a form should look like (with its own backquotes).
@@ -234,6 +258,7 @@ fun usage(form :: String) :: String:
   | "format": "`format <name>:` followed by `<field>: column \"<Column>\"` lines"
   | "rule": "`rule <name>:` followed by `when: <condition>` and `then: <Category>`"
   | "transfer": "`transfer <name>:` followed by `when: <condition>`"
+  | "dedup": "`dedup <account> by [<field>, ...]`"
 
 fun malformed(g :: Syntax):
   let head = head_of(g)

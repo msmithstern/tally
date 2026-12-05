@@ -1,0 +1,9 @@
+#lang tally
+
+// A key field given twice.
+
+account card: credit
+account checking: checking
+person Sam
+
+dedup card by [date, amount, date]

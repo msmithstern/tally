@@ -14,6 +14,7 @@ import:
   "values.rkt" open
   "errors.rkt" open
   "pred.rhm" open
+  "dedup.rhm" open
 
 export:
   run_program
@@ -39,17 +40,17 @@ fun load_file(l :: LoadDecl, formats :: Map, dir) :: List:
   let mapping = for Map (k: l.mapping): values(k.key, k.account.name)
   fmt.read(Source(l.path, rows, l.into && l.into.name, mapping))
 
+// The transactions of each `load` and `transactions` block, in program
+// order (one list per file; dedup counts per file).
 fun load_all(forms :: List, dir) :: List:
   let formats = for Map (f: forms):
     keep_when f is_a FormatDecl
     values(f.name, csv_format(f))
   for List (f: forms):
-    each t:
-      match f
-      | l :: LoadDecl: load_file(l, formats, dir)
-      | t :: TxnsDecl: t.txns
-      | ~else: []
-    t
+    keep_when f is_a LoadDecl || f is_a TxnsDecl
+    match f
+    | l :: LoadDecl: load_file(l, formats, dir)
+    | t :: TxnsDecl: t.txns
 
 // ------------------------------------------------------ categories
 
@@ -111,7 +112,14 @@ fun run_program(body, dir):
   println("Tally program: " +& count(accounts, "account", "accounts") +& ", "
             +& count(people, "person", "people") +& ", "
             +& count(categories, "category", "categories"))
-  let txns = load_all(forms, dir)
+  let keys = for Map (f: forms):
+    keep_when f is_a DedupDecl
+    values(f.account.name, f.fields)
+  let (txns, dropped) = dedup_sources(load_all(forms, dir), keys)
+  for (f: forms):
+    keep_when f is_a DedupDecl
+    let n = dropped.get(f.account.name, 0)
+    println("Dedup " +& f.account.name +& ": dropped " +& count(n, "duplicate", "duplicates"))
   let has_data = for any (f: forms): f is_a LoadDecl || f is_a TxnsDecl
   let rules = forms.filter(~keep: fun (f): f is_a RuleDecl)
   let kind_of = for Map (f: forms):

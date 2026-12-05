@@ -1,0 +1,9 @@
+#lang tally
+
+// `account` in a dedup key.
+
+account card: credit
+account checking: checking
+person Sam
+
+dedup card by [date, account, amount]

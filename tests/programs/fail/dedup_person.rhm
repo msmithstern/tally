@@ -1,0 +1,9 @@
+#lang tally
+
+// Dedup for a person.
+
+account card: credit
+account checking: checking
+person Sam
+
+dedup Sam by [date, amount]

@@ -1,0 +1,11 @@
+#lang tally
+
+// Venmo rows deduplicated by their id: loading the same statement twice
+// keeps one copy of each payment.
+
+account venmo_wallet: checking
+
+load "../../../data/synthetic/venmo_nov.csv" using venmo into venmo_wallet
+load "../../../data/synthetic/venmo_nov.csv" using venmo into venmo_wallet
+
+dedup venmo_wallet by [id]

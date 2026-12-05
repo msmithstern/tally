@@ -1,0 +1,1 @@
+dedup_malformed.rhm:9:0: malformed dedup declaration; expected `dedup <account> by [<field>, ...]`

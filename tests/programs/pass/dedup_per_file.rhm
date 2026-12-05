@@ -1,0 +1,20 @@
+#lang tally
+
+// Dedup counts per file. File A has two identical $5.95 coffees (real
+// purchases); file B has three. The card keeps three: as many as the
+// file with the most. A transactions block counts as one file too.
+//
+// The key leaves out memo, so A's "gift" and B's "birthday gift" rows
+// for Books Etc are copies (merchant compared case-insensitively); the
+// row from A, loaded first, is kept.
+
+account card: credit
+
+load "../../fixtures/chase_twice_a.csv" using chase into card
+load "../../fixtures/chase_twice_b.csv" using chase into card
+
+transactions extra into card:
+  txn(date: "2026-11-20", merchant: "starbucks store 1234", amount: 5.95)
+  txn(date: "2026-11-22", merchant: "New Row", amount: 1.00)
+
+dedup card by [date, merchant, amount]

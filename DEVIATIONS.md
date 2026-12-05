@@ -44,6 +44,16 @@ what changed and why.
 - **Dedup is by key.** The proposal's `NOT EQUAL` examples are replaced
   by a declared key: records equal on all key fields are duplicates.
   Dedup is scoped to one account, across all files loaded into it.
+- **Dedup counts per file instead of keeping only the first copy.** One
+  export can hold real repeats (two identical coffees on one day), which
+  "keep the first" would wrongly drop. Instead, for each key, an account
+  keeps as many rows as the single file (a `load` or `transactions`
+  block) with the most rows with that key. Files are taken in load
+  order, so when copies differ in a field outside the key, the row from
+  the earliest-loaded file is kept. Text fields are compared
+  case-insensitively, as rules match. A consequence: dedup is not
+  idempotent if its output keeps its file boundaries, so the planned
+  Lean "dedup is idempotent" theorem is restated or dropped.
 - **Splits and reimbursements are explicit.** The proposal's
   by-merchant split is replaced by `split` (identifies exactly one
   charge, declares shares) and `settle` (links a specific reimbursement,

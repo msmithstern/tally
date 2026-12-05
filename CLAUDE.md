@@ -39,6 +39,7 @@ tally/                 the collection, installed as package "tally" (--link)
   csv_format.rhm       the generic `format` (column mapping), core
   pred.rhm             conditions: AST, parser, evaluator
   overlap.rhm          Z3 encoding + pairwise overlap check (modeled on the Pricing verifier)
+  dedup.rhm            per-file-count dedup
   formats.rhm          standard library: chase, capital_one, venmo (NOT core)
   errors.rkt           static_error / run_error / data_error / warn
 tests/
@@ -234,9 +235,13 @@ Case-insensitive. Both the field values and the predicate literals are normalize
 - Z3 encoding: merchant/memo/id as Z3 `String` (`str.contains`, `str.prefixof`, `=`); amount as `Int` cents; date as `Int` day number; account as `Int` index into declared accounts. String literals must be escaped SMT-LIB style (`""` for a quote, `\u{...}` for non-ASCII); backslash escapes are rejected by Z3.
 - One Z3 run per pair first. Batch with push/pop only if measurably slow.
 
-### Dedup
-- `dedup <account> by [fields]`: within one account, across all files loaded into it, two records are duplicates iff they are equal on ALL key fields. Keep the first, drop the rest.
-- Static check: every key field is a field of the transaction record.
+### Dedup (decided 2026-12-05, stage 4; implemented in `tally/dedup.rhm`)
+- `dedup <account> by [fields]`: within one account, across all files loaded into it, two records are copies iff they are equal on ALL key fields. Text fields (merchant, memo, id) are compared as their uppercase keys, like rules.
+- Per-file counts (replaces "keep the first"): for each key, the account keeps as many rows as the single file with the most rows with that key. A `load` and a `transactions` block each count as one file. So two identical $5.95 coffees in one export are two purchases; the same two in an overlapping export are copies.
+- Which row is kept: files are processed in load order; a file contributes only the rows beyond what earlier files supplied. When copies differ in a field outside the key, the row from the earliest-loaded file is kept. Within a file, for a key an earlier file supplied n times, that file's first n rows with the key are dropped.
+- Key fields: date, merchant, amount, memo, id. `account` is rejected (constant within one dedup). Static errors: unknown, repeated or non-name field; empty key; undeclared or non-account name; a second `dedup` for one account.
+- Dedup runs after loading, before categorizing. Running a program prints `Dedup <account>: dropped N duplicates`.
+- Lean (optional theorem 3): with per-file counts, dedup is NOT idempotent if its output keeps its file boundaries (files [A] then [A, A] keep A from file 1 and one A from file 2; deduplicating those again keeps only 1). It is idempotent when its output is treated as one file, which is trivial. State theorem 3 as: dedup's result has, for each key, exactly the maximum per-file count (or drop theorem 3).
 
 ### Splits and reimbursements
 - `split` identifies exactly one charge (by predicate) and declares each person's share.
@@ -268,6 +273,8 @@ Implemented in stage 3:
 - Warning (compile time): Z3 could not rule out an overlap.
 - Dynamic: a transaction matching two rules (only possible after that warning).
 - Test hooks: `tests/programs/X.env` sets environment variables for one program; `tests/fixtures/fake-z3-unknown` is a z3 that always answers unknown.
+
+Implemented in stage 4: static dedup errors (see Dedup).
 
 Static (compile-time) errors:
 - Overlapping rules (Z3)
@@ -310,7 +317,7 @@ Required theorems:
 1. If no two categorization rules overlap (for distinct rules r1, r2 and every transaction t, not both match t), every transaction gets at most one category.
 2. If, for every share, the settles on it sum to <= the share, and the shares sum to <= the charge, then 0 <= effective amount <= charge. (Decided: several settles per share are allowed, so the hypothesis is the per-share total.)
 Optional:
-3. Dedup is idempotent: `dedup k (dedup k ts) = dedup k ts`.
+3. Dedup: originally "idempotent", but with per-file counts that is false (see Dedup). Restate before proving (e.g. the kept count per key equals the max per-file count), or drop it.
 Points to settle when stating them:
 - (1) is about the semantic no-overlap property. The link to the Z3 check (encoding faithful, Z3 sound) is not proved in Lean; say so in DEVIATIONS/README. Transfer rules count as rules.
 - (2) needs settles and shares to be non-negative magnitudes (reimbursements are inflows; compared by absolute value per the sign convention).

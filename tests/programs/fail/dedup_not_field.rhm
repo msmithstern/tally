@@ -1,0 +1,9 @@
+#lang tally
+
+// A key entry that is not a field name.
+
+account card: credit
+account checking: checking
+person Sam
+
+dedup card by [date, "merchant"]

@@ -33,6 +33,9 @@ checks) with `raco make program.rhm`.
   example transaction. If Z3 cannot decide a pair, compiling warns and
   the program checks at run time instead. Programs with fewer than two
   rules do not need Z3.
+- Stage 4: `dedup <account> by [fields]` removes copies from
+  overlapping exports, counting per file so real repeated purchases in
+  one export are kept.
 
 See `CLAUDE.md` for the full plan and `DEVIATIONS.md` for differences
 from the approved proposal.
