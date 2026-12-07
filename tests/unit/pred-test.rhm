@@ -112,7 +112,7 @@ check as_key("ÉCOLE é", []) ~is "ÉCOLE #"
 block:
   let rules = [RuleDecl("a", 'a', parse_pred('merchant contains "X"'), "A", #false, #false),
                RuleDecl("b", 'b', parse_pred('merchant contains "X"'), "B", #false, #false)]
-  let accounts = [AccountDecl("card", 'card', "credit")]
+  let accounts = [AccountDecl("card", 'card', "credit", 0)]
   // Without a sandbox these overlap.
   check check_overlaps(rules, accounts) ~throws "both match a transaction with merchant \"X\""
   let guard = rkt.#{make-security-guard}(

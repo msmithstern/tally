@@ -54,4 +54,4 @@ period                    account       Charged  Reimbursed    Spent  Money back
 2026-11-01 to 2026-12-04  checking      1564.30        0.00  1564.30     4800.00                       0                 0
 2026-11-01 to 2026-12-04  savings          0.00        0.00     0.00        1.23                       0                 0
 2026-11-01 to 2026-12-04  venmo_wallet   113.00        0.00   113.00        0.00                       0                 1
-Total: Income 4801.23 (Pay 4801.23), Spending 1912.98 (Bills 64.30, Dining 64.30, Groceries 153.98, Rent 1500.00, Shopping 113.00, Travel 17.40), Net 2888.25; 1 unlinked inflow not counted
+Total: Income 4801.23 (Pay 4801.23), Spending 1912.98 (Bills 64.30, Dining 64.30, Groceries 153.98, Rent 1500.00, Shopping 113.00, Travel 17.40), Net 2888.25; 1 unlinked inflow not counted; 0 limit warnings

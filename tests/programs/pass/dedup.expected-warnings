@@ -1,0 +1,14 @@
+../../../data/synthetic/chase_nov.csv:2: uncategorized outflow: 54.20 to TRADER JOE'S #552 on 2026-11-28
+../../../data/synthetic/chase_nov.csv:3: uncategorized outflow: 100.00 to AL FORNO on 2026-11-25
+../../../data/synthetic/chase_nov.csv:5: uncategorized outflow: 45.00 to VENMO *JORDAN KIM on 2026-11-18
+../../../data/synthetic/chase_nov.csv:6: uncategorized outflow: 38.75 to WHOLEFDS PVD 10234 on 2026-11-15
+../../../data/synthetic/chase_nov.csv:7: uncategorized outflow: 22.10 to SQ *JOE'S PIZZA, INC on 2026-11-12
+../../../data/synthetic/chase_nov.csv:8: uncategorized outflow: 24.99 to AMAZON MKTPL*XY98ZW on 2026-11-10
+../../../data/synthetic/chase_nov.csv:9: uncategorized outflow: 17.40 to UBER *TRIP on 2026-11-08
+../../../data/synthetic/chase_nov.csv:10: uncategorized outflow: 6.45 to BLUE BOTTLE COFFEE on 2026-11-05
+../../../data/synthetic/chase_nov.csv:11: uncategorized outflow: 9.80 to CAFÉ LUNA on 2026-11-02
+../../../data/synthetic/chase_dec.csv:2: uncategorized outflow: 61.03 to TRADER JOE'S #552 on 2026-12-04
+../../../data/synthetic/chase_dec.csv:4: uncategorized outflow: 5.95 to STARBUCKS STORE 1234 on 2026-12-01
+../../../data/synthetic/chase_dec.csv:3: unlinked inflow: 24.99 from AMAZON MKTPL*XY98ZW on 2026-12-03
+dedup.rhm:16:2: unlinked inflow: 40.00 from CASH on 2026-11-05
+dedup.rhm:17:2: unlinked inflow: 40.00 from CASH on 2026-11-05

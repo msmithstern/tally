@@ -1,0 +1,10 @@
+#lang tally
+
+// A limit on a category that is not declared.
+
+account card: credit
+person Sam
+category Groceries
+category Pay: income
+
+limit Dining <= 300.00 per month

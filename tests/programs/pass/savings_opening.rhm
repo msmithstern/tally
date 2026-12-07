@@ -1,0 +1,25 @@
+#lang tally
+
+// An opening balance keeps a savings account from going below 0. The
+// balance is the opening balance minus the account's amounts (inflows
+// raise it), checked at the end of each date, transfers included. Without
+// an opening balance it would be 800.00 - 900.00 = -100.00 on 2026-11-10
+// (runfail/savings_negative.rhm); with 100.00 it is exactly 0.00 there
+// (allowed) and ends at 1.23.
+
+account checking: checking
+account savings: savings opening 100.00
+category Pay: income
+
+transactions moves into savings:
+  txn(date: "2026-11-01", merchant: "Deposit from CHECKING", amount: -500.00)
+  txn(date: "2026-11-03", merchant: "Deposit from CHECKING", amount: -300.00)
+  txn(date: "2026-11-10", merchant: "Withdrawal to CHECKING", amount: 900.00)
+  txn(date: "2026-11-30", merchant: "Monthly Interest Paid", amount: -1.23)
+
+transfer moves:
+  when: account == savings && (merchant starts_with "DEPOSIT FROM" || merchant starts_with "WITHDRAWAL TO")
+
+rule interest:
+  when: account == savings && merchant starts_with "MONTHLY INTEREST"
+  then: Pay

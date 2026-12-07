@@ -126,6 +126,8 @@ fun run_program(body, dir):
     keep_when f is_a DedupDecl
     let n = dropped.get(f.account.name, 0)
     println("Dedup " +& f.account.name +& ": dropped " +& count(n, "duplicate", "duplicates"))
+  // Data errors first: a savings balance below 0 means missing data.
+  check_savings(txns, forms.filter(~keep: fun (f): f is_a AccountDecl))
   let has_data = for any (f: forms): f is_a LoadDecl || f is_a TxnsDecl
   let rules = forms.filter(~keep: fun (f): f is_a RuleDecl)
   let kind_of = for Map (f: forms):
@@ -160,8 +162,13 @@ fun run_program(body, dir):
                                  keep_when f is_a CategoryDecl && !f.income
                                  f.name).sort()
     let charge_index = for Map ((i, name): result.charges): values(name, i)
-    print_reports(Rows(txns, result.effective, cats, settled, charge_index, income,
-                       spending_categories),
+    let rows = Rows(txns, result.effective, cats, settled, charge_index, income,
+                    spending_categories)
+    let category_decls = forms.filter(~keep: fun (f): f is_a CategoryDecl)
+    check_income(rows, category_decls)
+    print_reports(rows,
                   forms.filter(~keep: fun (f): f is_a ReportDecl),
                   forms.filter(~keep: fun (f): f is_a PeriodDecl),
-                  forms.filter(~keep: fun (f): f is_a AccountDecl))
+                  forms.filter(~keep: fun (f): f is_a AccountDecl),
+                  category_decls,
+                  forms.filter(~keep: fun (f): f is_a LimitDecl))

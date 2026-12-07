@@ -29,4 +29,4 @@ Ledger: 29 transactions (date, account, amount, effective amount, status, mercha
 2026-11-30  checking         -40.00     -40.00  -         Deposit from VENMO CASHOUT
 2026-11-30  savings           -1.23      -1.23  -         Monthly Interest Paid
 2026-11-30  venmo_wallet     -15.00     -15.00  -         Alex Kim | dinner pt 2
-Total: Income 0.00, Spending 3205.99 (Uncategorized 3205.99), Net -3205.99; 10 unlinked inflows not counted
+Total: Income 0.00, Spending 3205.99 (Uncategorized 3205.99), Net -3205.99; 10 unlinked inflows not counted; 0 limit warnings

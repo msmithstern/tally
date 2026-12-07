@@ -1,0 +1,10 @@
+#lang tally
+
+// `per` naming an undeclared period.
+
+account card: credit
+person Sam
+category Groceries
+category Pay: income
+
+limit Groceries <= 300.00 per paycheck

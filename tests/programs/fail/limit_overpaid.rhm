@@ -1,0 +1,10 @@
+#lang tally
+
+// A limit on Overpaid.
+
+account card: credit
+person Sam
+category Groceries
+category Pay: income
+
+limit Overpaid <= 10.00

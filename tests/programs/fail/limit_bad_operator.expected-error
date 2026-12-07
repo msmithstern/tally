@@ -1,0 +1,1 @@
+limit_bad_operator.rhm:10:16: a limit uses `<=` (at most) or `>=` (at least)

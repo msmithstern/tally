@@ -14,7 +14,7 @@ category Groceries
 category Dining
 category Shopping
 category Bills
-category Income: income
+category Salary: income
 
 load "../../../data/synthetic/chase_nov.csv" using chase into chase_card
 load "../../../data/synthetic/cap1_nov.csv" using capital_one:
@@ -47,7 +47,7 @@ rule bills:
 
 rule payroll:
   when: account == checking && merchant starts_with "DEPOSIT FROM ACME CORP PAYROLL"
-  then: Income
+  then: Salary
 
 // The checking side of the card payment.
 transfer card_payment:

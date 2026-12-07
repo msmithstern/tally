@@ -1,0 +1,5 @@
+../../../data/synthetic/venmo_nov.csv:8: unlinked inflow: 40.00 from SAM LEE on 2026-11-26
+../../../data/synthetic/venmo_nov.csv:9: unlinked inflow: 25.00 from ALEX KIM on 2026-11-27
+../../../data/synthetic/venmo_nov.csv:10: unlinked inflow: 12.00 from JORDAN KIM on 2026-11-27
+../../../data/synthetic/venmo_nov.csv:12: unlinked inflow: 15.00 from ALEX KIM on 2026-11-30
+transfers_refunds.rhm:33:9: spending in category `Shopping` is negative in 2026-12: -24.99 (refunds exceed purchases)

@@ -1,0 +1,37 @@
+Tally program: 4 accounts, 2 people, 7 categories
+Dedup chase_card: dropped 1 duplicate
+Ledger: 31 transactions (date, account, amount, effective amount, status, merchant | memo)
+2026-11-01  checking        1500.00    1500.00  Rent                 Withdrawal from PVD PROPERTY MGMT
+2026-11-02  chase_card         9.80       9.80  Dining               CAFÉ LUNA
+2026-11-03  checking         300.00     300.00  Transfer             Withdrawal to SAVINGS
+2026-11-03  savings         -300.00    -300.00  Transfer             Deposit from CHECKING
+2026-11-04  venmo_wallet       8.00       8.00  Shopping             Jordan Kim | 🍕 pizza night
+2026-11-05  chase_card         6.45       6.45  Dining               Blue Bottle Coffee
+2026-11-07  checking          64.30      64.30  Bills                Withdrawal from NATIONAL GRID
+2026-11-08  chase_card        17.40      17.40  Travel               UBER *TRIP | airport ride
+2026-11-10  chase_card        24.99      24.99  Shopping             AMAZON MKTPL*XY98ZW
+2026-11-12  chase_card        22.10      22.10  Dining               SQ *JOE'S PIZZA, INC
+2026-11-14  checking       -2400.00   -2400.00  Pay                  Deposit from ACME CORP PAYROLL
+2026-11-15  chase_card        38.75      38.75  Groceries            WHOLEFDS PVD 10234
+2026-11-18  chase_card        45.00      45.00  Transfer             VENMO *JORDAN KIM
+2026-11-18  venmo_wallet      45.00      45.00  Shopping             Jordan Kim | Thanksgiving groceries 🦃
+2026-11-19  checking          60.00      60.00  Transfer             Withdrawal from VENMO PAYMENT
+2026-11-19  venmo_wallet      60.00      60.00  Shopping             Taylor Ng | concert tickets 🎶
+2026-11-22  chase_card      -850.00    -850.00  Transfer             Payment Thank You-Mobile
+2026-11-22  checking         850.00     850.00  Transfer             Withdrawal from CHASE CREDIT CRD EPAY
+2026-11-25  chase_card       100.00      20.00  Dining               AL FORNO
+2026-11-26  venmo_wallet     -40.00       0.00  settles dinner.Sam   Sam Lee | Al Forno 🍝
+2026-11-27  venmo_wallet     -25.00       0.00  settles dinner.Alex  Alex Kim | dinner pt 1
+2026-11-27  venmo_wallet     -12.00     -12.00  -                    Jordan Kim | gas money ⛽
+2026-11-28  chase_card        54.20      54.20  Groceries            TRADER JOE'S #552
+2026-11-28  checking       -2400.00   -2400.00  Pay                  Deposit from ACME CORP PAYROLL
+2026-11-29  venmo_wallet      40.00      40.00  Transfer             Standard Transfer
+2026-11-30  checking         -40.00     -40.00  Transfer             Deposit from VENMO CASHOUT
+2026-11-30  savings           -1.23      -1.23  Pay                  Monthly Interest Paid
+2026-11-30  venmo_wallet     -15.00       0.00  settles dinner.Alex  Alex Kim | dinner pt 2
+2026-12-01  chase_card         5.95       5.95  Dining               STARBUCKS STORE 1234
+2026-12-03  chase_card       -24.99     -24.99  Shopping             AMAZON MKTPL*XY98ZW
+2026-12-04  chase_card        61.03      61.03  Groceries            TRADER JOE'S #552
+Split dinner: AL FORNO on 2026-11-25, 100.00, effective 20.00; Sam owes 0.00 of 40.00; Alex owes 0.00 of 40.00
+Owed to you: Alex 0.00, Sam 0.00
+Total: Income 4801.23 (Pay 4801.23), Spending 1912.98 (Bills 64.30, Dining 64.30, Groceries 153.98, Rent 1500.00, Shopping 113.00, Travel 17.40), Net 2888.25; 1 unlinked inflow not counted; 4 limit warnings

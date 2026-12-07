@@ -1,0 +1,16 @@
+#lang tally
+
+// An income category whose outflows exceed its inflows in a calendar
+// month is an error: here a 300.00 payroll reversal in December is
+// categorized as Pay, and December has no paycheck (November is fine).
+
+account checking: checking
+category Pay: income
+
+transactions rows into checking:
+  txn(date: "2026-11-14", merchant: "ACME PAYROLL", amount: -2400.00)
+  txn(date: "2026-12-02", merchant: "ACME PAYROLL REVERSAL", amount: 300.00)
+
+rule pay:
+  when: merchant starts_with "ACME PAYROLL"
+  then: Pay

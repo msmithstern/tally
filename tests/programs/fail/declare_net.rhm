@@ -1,0 +1,10 @@
+#lang tally
+
+// `Net` is reserved for limits (also as a person).
+
+account card: credit
+person Sam
+category Groceries
+category Pay: income
+
+person Net

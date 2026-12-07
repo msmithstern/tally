@@ -1,0 +1,10 @@
+#lang tally
+
+// A negative amount on Spending (only Net may be negative).
+
+account card: credit
+person Sam
+category Groceries
+category Pay: income
+
+limit Spending >= - 5.00 per month

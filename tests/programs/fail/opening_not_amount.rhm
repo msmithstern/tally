@@ -1,0 +1,10 @@
+#lang tally
+
+// An opening balance that is not an amount.
+
+account card: credit
+person Sam
+category Groceries
+category Pay: income
+
+account savings: savings opening "100"

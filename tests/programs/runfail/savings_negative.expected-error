@@ -1,0 +1,1 @@
+savings_negative.rhm:8:8: savings account `savings` is at -100.00 on 2026-11-10 (opening balance 0.00 minus its transactions); check for missing data, or declare an opening balance: `account savings: savings opening 1000.00`

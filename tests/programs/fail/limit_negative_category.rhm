@@ -1,0 +1,10 @@
+#lang tally
+
+// A negative amount on a limit other than Net.
+
+account card: credit
+person Sam
+category Groceries
+category Pay: income
+
+limit Groceries <= -10.00

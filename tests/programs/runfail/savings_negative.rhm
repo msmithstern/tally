@@ -1,0 +1,22 @@
+#lang tally
+
+// The same savings data as pass/savings_opening.rhm without an opening
+// balance: on 2026-11-10 the balance is 800.00 - 900.00 = -100.00, an
+// error (the data must be missing something).
+
+account checking: checking
+account savings: savings
+category Pay: income
+
+transactions moves into savings:
+  txn(date: "2026-11-01", merchant: "Deposit from CHECKING", amount: -500.00)
+  txn(date: "2026-11-03", merchant: "Deposit from CHECKING", amount: -300.00)
+  txn(date: "2026-11-10", merchant: "Withdrawal to CHECKING", amount: 900.00)
+  txn(date: "2026-11-30", merchant: "Monthly Interest Paid", amount: -1.23)
+
+transfer moves:
+  when: account == savings && (merchant starts_with "DEPOSIT FROM" || merchant starts_with "WITHDRAWAL TO")
+
+rule interest:
+  when: account == savings && merchant starts_with "MONTHLY INTEREST"
+  then: Pay

@@ -16,4 +16,4 @@ Ledger: 15 transactions (date, account, amount, effective amount, status, mercha
 2026-12-01  chase_card       5.95       5.95  -         STARBUCKS STORE 1234
 2026-12-03  chase_card     -24.99     -24.99  -         AMAZON MKTPL*XY98ZW
 2026-12-04  chase_card      61.03      61.03  -         TRADER JOE'S #552
-Total: Income 0.00, Spending 385.67 (Uncategorized 385.67), Net -385.67; 3 unlinked inflows not counted
+Total: Income 0.00, Spending 385.67 (Uncategorized 385.67), Net -385.67; 3 unlinked inflows not counted; 0 limit warnings

@@ -58,6 +58,16 @@ checks) with `raco make program.rhm`.
   `period paycheck: every 2 weeks from "2026-11-06"`; without `per`, a
   report covers the whole date range. Every run ends with a Totals line.
   An overpayment's excess is income (`Overpaid`).
+- Stage 8: limits and warnings. `limit Dining <= 300.00 per month`,
+  `limit Income >= 4000.00 per month`, `limit Net >= -100.00 per month`
+  (a category, or the totals Spending, Income, Net; without `per`, the
+  whole range). A broken limit is a warning, one per period, with
+  partial periods labeled. Also warned: every uncategorized outflow,
+  every unlinked inflow (money in that nothing accounts for), and a
+  spending category that is negative in a month. Errors, because the
+  data must be wrong: a savings account below 0 (declare a starting
+  balance with `account savings: savings opening 1000.00`), and an
+  income category that is negative in a month. Warnings go to stderr.
 
 ## Splits
 ```

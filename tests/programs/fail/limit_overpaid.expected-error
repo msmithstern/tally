@@ -1,0 +1,1 @@
+limit_overpaid.rhm:10:6: `Overpaid` cannot have a limit; a limit names a declared category, Spending, Income or Net

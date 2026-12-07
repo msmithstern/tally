@@ -1,0 +1,10 @@
+#lang tally
+
+// `Income` is reserved for limits.
+
+account card: credit
+person Sam
+category Groceries
+category Pay: income
+
+category Income: income

@@ -361,6 +361,12 @@ Implemented in stage 7 (decided 2026-12-07): reports and periods (`tally/report.
 - Output: ledger, split summaries, "Owed to you", reports in program order, `Total: Income X (...), Spending Y (...), Net Z; N unlinked inflows not counted`. The per-account invariant is asserted on every run.
 - Tests: report_monthly (category + accounts reports over the split data, every cell checked by hand; Spent over all accounts = 1912.98 = total spending), split_december_payback (November reduced), split_overpaid (Overpaid in December Income/Net, Money back on venmo, Totals), report_week_year, report_paycheck (anchor mid-data, empty window, early paycheck in the previous window), 16 fail tests, period unit tests (including dates before 1970).
 
+Implemented in stage 8 (decided 2026-12-07; `tally/report.rhm`, checks in `tally/check.rhm`):
+- Static: limit subject undeclared, not a category, `Transfer` or `Overpaid`; operator other than `<=`/`>=`; missing or malformed amount; more than 2 decimals; negative amount on anything but Net; unknown period; declaring `Spending`/`Income`/`Net`; `opening` on a non-savings account, negative, more than 2 decimals, or not an amount.
+- Dynamic errors: savings balance below 0 at the end of a date (checked after dedup, before the ledger); an income category negative in a calendar month (checked after the split summaries are computed, before the reports; the ledger is already printed, which helps find the miscategorized row).
+- Warnings (stderr, prefixed `warning: <location>:`): broken limits (location of the limit; partial periods labeled); negative spending per category per calendar month (location of the category declaration); one per uncategorized outflow and per unlinked inflow (location: the data file line or inline txn), e.g. `unlinked inflow: 12.00 from JORDAN KIM on 2026-11-27`. Merchant names in these warnings are the uppercase keys.
+- Totals line ends with `; N limit warnings`.
+
 Static (compile-time) errors:
 - Overlapping rules (Z3)
 - Dedup key field not in the transaction record

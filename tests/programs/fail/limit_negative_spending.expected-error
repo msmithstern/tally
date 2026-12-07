@@ -1,0 +1,1 @@
+limit_negative_spending.rhm:10:18: only a limit on Net can be negative; Spending is written as a positive amount of money

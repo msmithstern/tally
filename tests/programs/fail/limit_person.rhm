@@ -1,0 +1,10 @@
+#lang tally
+
+// A limit on a person.
+
+account card: credit
+person Sam
+category Groceries
+category Pay: income
+
+limit Sam <= 300.00 per month

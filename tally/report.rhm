@@ -28,9 +28,12 @@ import:
   "ast.rhm" open
   "txn.rhm" open
   "values.rkt" open
+  "errors.rkt" open
 
 export:
   print_reports
+  check_savings
+  check_income
   cut_for
   period_keys
   Rows
@@ -38,8 +41,9 @@ export:
 // --------------------------------------------------------------- periods
 
 // A way to cut time into periods: `key(day)` is the period a day is in,
-// `label(key)` its name, `next(key)` the period after it.
-class Cut(key :: Function, label :: Function, next :: Function)
+// `label(key)` its name, `next(key)` the period after it, `start(key)`
+// its first day.
+class Cut(key :: Function, label :: Function, next :: Function, start :: Function)
 
 fun pad2(n :: Int) :: String:
   (if n < 10 | "0" | "") +& n
@@ -47,24 +51,27 @@ fun pad2(n :: Int) :: String:
 fun cut_for(per :: maybe(String), periods :: List, first :: Int, last :: Int) :: Cut:
   match per
   | #false:
-      Cut(fun (d): 0, fun (k): day_to_iso(first) +& " to " +& day_to_iso(last), fun (k): k + 1)
+      Cut(fun (d): 0, fun (k): day_to_iso(first) +& " to " +& day_to_iso(last), fun (k): k + 1,
+          fun (k): if k == 0 | first | last + 1)
   | "month":
       Cut(fun (d):
             let iso = day_to_iso(d)
             String.to_int(iso.substring(0, 4)) * 12 + String.to_int(iso.substring(5, 7)) - 1,
           fun (k): (k div 12) +& "-" +& pad2(k mod 12 + 1),
-          fun (k): k + 1)
+          fun (k): k + 1,
+          fun (k): parse_date((k div 12) +& "-" +& pad2(k mod 12 + 1) +& "-01", "YYYY-MM-DD"))
   | "year":
       Cut(fun (d): String.to_int(day_to_iso(d).substring(0, 4)),
           fun (k): to_string(k),
-          fun (k): k + 1)
+          fun (k): k + 1,
+          fun (k): parse_date(k +& "-01-01", "YYYY-MM-DD"))
   | "week":
       // Day 0 (1970-01-01) is a Thursday; weeks start on Monday.
-      Cut(fun (d): d - ((d + 3) mod 7), day_to_iso, fun (k): k + 7)
+      Cut(fun (d): d - ((d + 3) mod 7), day_to_iso, fun (k): k + 7, fun (k): k)
   | name :: String:
       let p :: PeriodDecl = periods.find(fun (p): p.name == name)
       let len = 7 * p.weeks
-      Cut(fun (d): d - ((d - p.anchor) mod len), day_to_iso, fun (k): k + len)
+      Cut(fun (d): d - ((d - p.anchor) mod len), day_to_iso, fun (k): k + len, fun (k): k)
 
 // Every period from the one holding `first` to the one holding `last`.
 fun period_keys(c :: Cut, first :: Int, last :: Int) :: List:
@@ -115,6 +122,121 @@ fun classify(r :: Rows) :: List:
 
 fun add(m :: Map, k, v :: Int) :: Map:
   m ++ { k: m.get(k, 0) + v }
+
+// Per period: each spending category and `Uncategorized` (effective money
+// out), each income category and `Overpaid` (money in, positive), and the
+// totals `Spending` and `Income`.
+fun totals_by_period(flows :: List, r :: Rows, c :: Cut) :: Map:
+  for values(m :: Map = {}) (f :: Flow: flows):
+    let t :: Transaction = r.txns[f.i]
+    let k = c.key(t.date)
+    let cell = m.get(k, {})
+    match f.kind
+    | "spending": m ++ { k: add(add(cell, f.bucket, f.value), "Spending", f.value) }
+    | "income": m ++ { k: add(add(cell, f.bucket, f.value), "Income", f.value) }
+    | "settled" when f.value != 0:
+        m ++ { k: add(add(cell, "Overpaid", f.value), "Income", f.value) }
+    | ~else: m
+
+fun first_last(txns :: List) :: values(Int, Int):
+  let days = for List (t: txns): t.date
+  values(for values(m = days[0]) (d: days): math.min(m, d),
+         for values(m = days[0]) (d: days): math.max(m, d))
+
+// Errors: the data is wrong.
+
+// A savings account's balance (opening balance minus its amounts, so
+// inflows raise it), checked at the end of each date, may not go below 0.
+fun check_savings(txns :: List, accounts :: List):
+  for (a :: AccountDecl: accounts):
+    keep_when a.kind == "savings"
+    let by_day = for values(m :: Map = {}) (t :: Transaction: txns):
+      keep_when t.account == a.name
+      add(m, t.date, t.amount)
+    for values(balance = a.opening) (d: by_day.keys().sort()):
+      let b = balance - by_day[d]
+      when b < 0
+      | run_error("savings account `" +& a.name +& "` is at " +& format_cents(b) +& " on "
+                    +& day_to_iso(d) +& " (opening balance " +& format_cents(a.opening)
+                    +& " minus its transactions); check for missing data, or declare an opening balance: `account "
+                    +& a.name +& ": savings opening 1000.00`",
+                  a.at)
+      b
+  #void
+
+// An income category's total in a calendar month may not be negative
+// (its outflows exceed its inflows).
+fun check_income(r :: Rows, categories :: List):
+  let flows = classify(r)
+  let (first, last) = first_last(r.txns)
+  let c = cut_for("month", [], first, last)
+  let table = totals_by_period(flows, r, c)
+  for (k: period_keys(c, first, last)):
+    each cat :: CategoryDecl: categories
+    keep_when cat.income
+    let v = table.get(k, {}).get(cat.name, 0)
+    when v < 0
+    | run_error("income category `" +& cat.name +& "` is negative in " +& c.label(k) +& ": "
+                  +& format_cents(v) +& " (its outflows exceed its inflows); check for miscategorized transactions",
+                cat.at)
+
+// Warnings: the budget is off (or needs rules). Returns the number of
+// limit warnings.
+fun print_warnings(flows :: List, r :: Rows, categories :: List, limits :: List,
+                   periods :: List, first :: Int, last :: Int) :: Int:
+  for (f :: Flow: flows):
+    let t :: Transaction = r.txns[f.i]
+    match f.kind
+    | "spending" when f.bucket == "Uncategorized":
+        warn(t.origin, "uncategorized outflow: " +& format_cents(t.amount) +& " to "
+                         +& t.merchant_key +& " on " +& day_to_iso(t.date))
+    | "unlinked":
+        warn(t.origin, "unlinked inflow: " +& format_cents(- t.amount) +& " from "
+                         +& t.merchant_key +& " on " +& day_to_iso(t.date))
+    | ~else: #void
+  // Negative spending in a spending category, per calendar month.
+  let months = cut_for("month", [], first, last)
+  let by_month = totals_by_period(flows, r, months)
+  for (k: period_keys(months, first, last)):
+    each cat :: CategoryDecl: categories
+    keep_when !cat.income
+    let v = by_month.get(k, {}).get(cat.name, 0)
+    when v < 0
+    | warn(location_of(cat.at),
+           "spending in category `" +& cat.name +& "` is negative in " +& months.label(k) +& ": "
+             +& format_cents(v) +& " (refunds exceed purchases)")
+  // Limits, every period.
+  for values(n = 0):
+    each l :: LimitDecl: limits
+    let c = cut_for(l.per, periods, first, last)
+    let table = totals_by_period(flows, r, c)
+    let text = "limit " +& l.subject +& " " +& l.op +& " " +& format_cents(l.amount)
+                 +& (if l.per | " per " +& l.per | "")
+    for values(n = n) (k: period_keys(c, first, last)):
+      let cell = table.get(k, {})
+      let v:
+        if l.subject == "Net"
+        | cell.get("Income", 0) - cell.get("Spending", 0)
+        | cell.get(l.subject, 0)
+      let broken = if l.op == "<=" | v > l.amount | v < l.amount
+      if !broken
+      | n
+      | let start = c.start(k)
+        let end = c.start(c.next(k)) - 1
+        let partial:
+          cond
+          | start < first && end > last:
+              " (partial: data " +& day_to_iso(first) +& " to " +& day_to_iso(last) +& ")"
+          | start < first: " (partial: data from " +& day_to_iso(first) +& ")"
+          | end > last: " (partial: data through " +& day_to_iso(last) +& ")"
+          | ~else: ""
+        let gap:
+          if l.op == "<="
+          | "over by " +& format_cents(v - l.amount)
+          | "short by " +& format_cents(l.amount - v)
+        warn(location_of(l.at),
+             text +& ": " +& c.label(k) +& " has " +& format_cents(v) +& ", " +& gap +& partial)
+        n + 1
 
 // ------------------------------------------------------------- printing
 
@@ -210,12 +332,16 @@ fun summary(totals :: Map, buckets :: List) :: String:
 // The reports, in program order, then the Totals line. Checks the
 // invariant: Spent summed over every account = total spending = the sum
 // of effective amounts over spending rows.
-fun print_reports(r :: Rows, reports :: List, periods :: List, accounts :: List):
+fun print_reports(r :: Rows, reports :: List, periods :: List, accounts :: List,
+                  categories :: List, limits :: List):
   let rows = classify(r)
+  let limit_warnings:
+    if r.txns.length() == 0
+    | 0
+    | let (first, last) = first_last(r.txns)
+      print_warnings(rows, r, categories, limits, periods, first, last)
   when r.txns.length() > 0
-  | let days = for List (t: r.txns): t.date
-    let first = for values(m = days[0]) (d: days): math.min(m, d)
-    let last = for values(m = days[0]) (d: days): math.max(m, d)
+  | let (first, last) = first_last(r.txns)
     for (rep :: ReportDecl: reports):
       let c = cut_for(rep.per, periods, first, last)
       let keys = period_keys(c, first, last)
@@ -249,4 +375,5 @@ fun print_reports(r :: Rows, reports :: List, periods :: List, accounts :: List)
   println("Total: Income " +& summary(income, income_buckets)
             +& ", Spending " +& summary(spending, spending_buckets)
             +& ", Net " +& format_cents(total_income - total_spending)
-            +& "; " +& count(unlinked, "unlinked inflow", "unlinked inflows") +& " not counted")
+            +& "; " +& count(unlinked, "unlinked inflow", "unlinked inflows") +& " not counted"
+            +& "; " +& count(limit_warnings, "limit warning", "limit warnings"))

@@ -1,0 +1,1 @@
+declare_spending.rhm:10:9: `Spending` is reserved (limits use Spending, Income and Net for totals)

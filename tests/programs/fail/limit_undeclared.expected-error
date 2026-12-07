@@ -1,0 +1,1 @@
+limit_undeclared.rhm:10:6: `Dining` is not a declared category; a limit names a category, Spending, Income or Net

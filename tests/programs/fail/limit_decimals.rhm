@@ -1,0 +1,10 @@
+#lang tally
+
+// A limit amount with three decimal places.
+
+account card: credit
+person Sam
+category Groceries
+category Pay: income
+
+limit Groceries <= 300.005 per month

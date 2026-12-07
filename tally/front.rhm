@@ -26,7 +26,7 @@ export:
 
 // Every form the language has (so far), for error messages.
 def form_names = ["account", "person", "category", "load", "transactions", "format",
-                  "rule", "transfer", "dedup", "split", "settle", "report", "period"]
+                  "rule", "transfer", "dedup", "split", "settle", "report", "period", "limit"]
 
 fun name_of(id :: Syntax) :: String:
   to_string(id.unwrap())
@@ -49,12 +49,16 @@ fun head_of(g :: Syntax) :: Syntax:
 fun parse_form(g :: Syntax):
   match g
   | 'account $(name :: Identifier): $(kind :: Identifier)':
-      let k = name_of(kind)
-      unless account_kinds.contains(k)
-      | static_error("unknown account type `" +& k
-                       +& "`; expected credit, checking or savings",
-                     kind)
-      AccountDecl(name_of(name), name, k)
+      AccountDecl(name_of(name), name, account_kind(kind), 0)
+  | 'account $(name :: Identifier): $(kind :: Identifier) opening $(amt :: Sequence)':
+      let k = account_kind(kind)
+      unless k == "savings"
+      | static_error("only a savings account has an opening balance", head_of(amt))
+      let cents = money_literal(amt, "an opening balance")
+      when cents < 0
+      | static_error("an opening balance cannot be negative (a savings account cannot start overdrawn)",
+                     head_of(amt))
+      AccountDecl(name_of(name), name, k, cents)
   | 'person $(name :: Identifier)':
       PersonDecl(name_of(name), name)
   | 'category $(name :: Identifier)':
@@ -91,6 +95,8 @@ fun parse_form(g :: Syntax):
       | static_error("expected `overpaid` or `:` after `" +& name_of(sp) +& "." +& name_of(person) +& "`",
                      mark)
       SettleDecl(name_of(sp), sp, name_of(person), person, parse_pred(p), head_of(p), #true)
+  | 'limit $(subject :: Identifier) $(op :: Operator) $(rest :: Sequence)':
+      parse_limit(subject, op, rest)
   | 'report $(name :: Identifier): $(body :: Group)':
       parse_report(name, body)
   | 'period $(name :: Identifier): every $(n :: Term) $(unit :: Identifier) from $(d :: Term)':
@@ -298,6 +304,44 @@ fun share_literal(v :: Syntax) :: Int:
 
 // ---------------------------------------------------------- reports
 
+fun account_kind(kind :: Syntax) :: String:
+  let k = name_of(kind)
+  unless account_kinds.contains(k)
+  | static_error("unknown account type `" +& k +& "`; expected credit, checking or savings", kind)
+  k
+
+// An amount in the program written as a number or `-` and a number
+// (Shrubbery reads `-100.00` as one negative number).
+fun money_literal(v :: Syntax, what :: String) :: Int:
+  fun cents(n :: Syntax) :: Int:
+    match number_to_cents(n.unwrap())
+    | c :: Int: c
+    | problem: static_error(problem, n)
+  match v
+  | '$(n :: Number)': cents(n)
+  | '- $(n :: Number)': - cents(n)
+  | ~else: static_error(what +& " must be an amount such as 40.00", head_of(v))
+
+// `limit <subject> <= | >= <amount> [per <period>]`
+fun parse_limit(subject :: Syntax, op :: Syntax, rest :: Syntax) :: LimitDecl:
+  let o = to_string(op.unwrap_op())
+  unless o == "<=" || o == ">="
+  | static_error("a limit uses `<=` (at most) or `>=` (at least)", op)
+  // `amt_at`: the amount's first term (the `-` of `- 5.00`).
+  let (amt, per, per_at):
+    match rest
+    | '$(a :: Term) per $(p :: Identifier)': values(a, name_of(p), p)
+    | '- $(a :: Term) per $(p :: Identifier)': values('- $a', name_of(p), p)
+    | '$(a :: Term)': values(a, #false, #false)
+    | '- $(a :: Term)': values('- $a', #false, #false)
+    | ~else:
+        static_error("expected an amount, optionally followed by `per <period>`, as in `limit "
+                       +& name_of(subject) +& " " +& o +& " 300.00 per month`",
+                     op)
+  let amt_at = head_of(rest)
+  let cents = money_literal(amt, "a limit")
+  LimitDecl(name_of(subject), head_of(subject), subject, o, cents, amt_at, per, per_at)
+
 fun parse_report(name :: Syntax, body :: Syntax) :: ReportDecl:
   fun per_of(rest :: Syntax) :: values(maybe(String), maybe(Syntax)):
     match rest
@@ -350,7 +394,7 @@ fun parse_dedup(kw :: Syntax, acct :: Syntax, groups :: List) :: DedupDecl:
 // What a form should look like (with its own backquotes).
 fun usage(form :: String) :: String:
   match form
-  | "account": "`account <name>: credit | checking | savings`"
+  | "account": "`account <name>: credit | checking | savings`, or `account <name>: savings opening <amount>`"
   | "person": "`person <Name>`"
   | "category": "`category <Name>` or `category <Name>: income`"
   | "load": "`load \"<file>\" using <format> into <account>`, or `load \"<file>\" using <format>:` followed by `\"<key>\" into <account>` lines"
@@ -361,6 +405,7 @@ fun usage(form :: String) :: String:
   | "dedup": "`dedup <account> by [<field>, ...]`"
   | "split": "`split <name>:` followed by `charge: <condition>` and `share <Person>: <amount>` lines"
   | "report": "`report <name>: spending by category` or `report <name>: accounts [<account>, ...]`, optionally followed by `per <period>`"
+  | "limit": "`limit <category, Spending, Income or Net> <= | >= <amount>`, optionally followed by `per <period>`"
   | "period": "`period <name>: every <N> weeks from \"YYYY-MM-DD\"`"
   | "settle": "`settle <split>.<Person>: <condition>` or `settle <split>.<Person> overpaid: <condition>`"
 

@@ -1,0 +1,10 @@
+#lang tally
+
+// An opening balance on a checking account.
+
+account card: credit
+person Sam
+category Groceries
+category Pay: income
+
+account checking: checking opening 100.00

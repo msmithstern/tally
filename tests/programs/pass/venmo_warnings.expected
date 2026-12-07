@@ -1,4 +1,4 @@
 Tally program: 1 account, 0 people, 0 categories
 Ledger: 1 transaction (date, account, amount, effective amount, status, merchant | memo)
 2026-11-21  venmo_wallet       4.00       4.00  -  Sam Lee | coffee
-Total: Income 0.00, Spending 4.00 (Uncategorized 4.00), Net -4.00; 0 unlinked inflows not counted
+Total: Income 0.00, Spending 4.00 (Uncategorized 4.00), Net -4.00; 0 unlinked inflows not counted; 0 limit warnings

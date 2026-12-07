@@ -1,0 +1,1 @@
+limit_no_amount.rhm:10:16: expected an amount, optionally followed by `per <period>`, as in `limit Groceries <= 300.00 per month`

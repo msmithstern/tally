@@ -1,0 +1,10 @@
+#lang tally
+
+// A limit with `<` instead of `<=`.
+
+account card: credit
+person Sam
+category Groceries
+category Pay: income
+
+limit Groceries < 300.00 per month

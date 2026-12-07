@@ -1,0 +1,10 @@
+#lang tally
+
+// A negative opening balance.
+
+account card: credit
+person Sam
+category Groceries
+category Pay: income
+
+account savings: savings opening -100.00

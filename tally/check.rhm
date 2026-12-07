@@ -33,6 +33,9 @@ fun check_unique_names(decls :: List) :: Map:
     when builtin_categories.contains(d.name)
     | static_error("`" +& d.name +& "` is a built-in category and cannot be declared",
                    d.at)
+    when limit_subjects.contains(d.name)
+    | static_error("`" +& d.name +& "` is reserved (limits use Spending, Income and Net for totals)",
+                   d.at)
     match seen.get(d.name, #false)
     | prev :: Decl:
         static_error("`" +& d.name +& "` is already declared as " +& kind_word(prev)
@@ -214,14 +217,36 @@ fun check_reports(forms :: List, names :: Map):
   check_unique(periods, "period")
   let reports = forms.filter(~keep: fun (f): f is_a ReportDecl)
   check_unique(reports, "report")
-  for (r: reports):
-    match r.per
+  fun check_per(per :: maybe(String), per_at :: maybe(Syntax)):
+    match per
     | p :: String:
         unless calendar_periods.contains(p) || (for any (d: periods): d.name == p)
         | static_error("unknown period `" +& p +& "`; use week, month, year or declare it with `period "
                          +& p +& ": every 2 weeks from \"YYYY-MM-DD\"`",
-                       r.per_at)
+                       per_at)
     | ~else: #void
+  // Limits: a declared category or a total; only Net may be negative.
+  for (l :: LimitDecl: forms.filter(~keep: fun (f): f is_a LimitDecl)):
+    check_per(l.per, l.per_at)
+    unless limit_subjects.contains(l.subject)
+    | match names.get(l.subject, #false)
+      | _ :: CategoryDecl: #void
+      | d :: Decl:
+          static_error("`" +& l.subject +& "` is " +& kind_word(d)
+                         +& "; a limit names a category, Spending, Income or Net",
+                       l.subject_at)
+      | ~else:
+          if builtin_categories.contains(l.subject)
+          | static_error("`" +& l.subject +& "` cannot have a limit; a limit names a declared category, Spending, Income or Net",
+                         l.subject_at)
+          | static_error("`" +& l.subject +& "` is not a declared category; a limit names a category, Spending, Income or Net",
+                         l.subject_at)
+    when l.amount < 0 && l.subject != "Net"
+    | static_error("only a limit on Net can be negative; " +& l.subject
+                     +& " is written as a positive amount of money",
+                   l.amount_at)
+  for (r: reports):
+    check_per(r.per, r.per_at)
     for values(seen :: List = []) (a: r.accounts):
       check_account(a, names)
       when seen.contains(a.name)

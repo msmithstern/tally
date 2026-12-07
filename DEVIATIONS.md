@@ -85,7 +85,17 @@ what changed and why.
   run-time error. Without this, paychecks were either uncategorized or a
   category with large negative "spending".
 - Negative category spending in a period is a warning.
-- Spending limits are explicit, per-program properties.
+- **Limits are explicit, per-program properties, and broken limits are
+  warnings.** `limit <category | Spending | Income | Net> <= | >= <amount>
+  [per <period>]`. The proposal's "negative limits" are floors (`>=`)
+  and limits on Net (which may be negative: `limit Net >= -100.00`).
+  There are no limits on inflows. A broken limit is a warning, not an
+  error: errors mean the data is wrong, warnings mean the budget is off.
+  `Spending`, `Income` and `Net` are reserved names.
+- **Negative savings balance uses a declared opening balance**
+  (`account savings: savings opening 1000.00`, default 0) and the
+  account's own transactions, not the bank export's Balance column
+  (which is not part of the transaction record).
 - **Known limitation: paycheck windows are fixed.** `period paycheck:
   every 2 weeks from "2026-11-06"` makes fixed two-week windows anchored
   on a date, as the proposal describes. There are no overrides for

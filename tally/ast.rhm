@@ -11,6 +11,7 @@ export:
   Decl AccountDecl PersonDecl CategoryDecl
   AccountRef LoadDecl KeyLine TxnsDecl FormatDecl FieldSpec RuleDecl DedupDecl
   SplitDecl ShareDecl SettleDecl ReportDecl PeriodDecl calendar_periods
+  LimitDecl limit_subjects
   account_kinds builtin_categories format_fields
 
 // Declarations of names. Accounts, people and categories share one
@@ -18,8 +19,9 @@ export:
 class Decl(name :: String, at :: Syntax):
   nonfinal
 
-// `account <name>: <kind>`
-class AccountDecl(kind :: String):
+// `account <name>: <kind>`, or `account <name>: savings opening <amount>`
+// (`opening`: cents, 0 if not given).
+class AccountDecl(kind :: String, opening :: Int):
   extends Decl
 
 // `person <Name>`
@@ -104,3 +106,11 @@ class PeriodDecl(name :: String, at :: Syntax, weeks :: Int, anchor :: Int)
 
 // Periods every program has.
 def calendar_periods = ["week", "month", "year"]
+
+// `limit <subject> <= | >= <amount> [per <period>]`. `subject` is a
+// category or one of `limit_subjects`; `amount` in cents.
+class LimitDecl(subject :: String, at :: Syntax, subject_at :: Syntax, op :: String,
+                amount :: Int, amount_at :: Syntax, per :: maybe(String), per_at :: maybe(Syntax))
+
+// Totals a limit may name besides categories. Reserved names.
+def limit_subjects = ["Spending", "Income", "Net"]
