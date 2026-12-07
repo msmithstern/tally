@@ -1,0 +1,22 @@
+Tally program: 3 accounts, 2 people, 1 category
+Ledger: 4 transactions (date, account, amount, effective amount, status, merchant | memo)
+2026-11-20  card              30.00      15.00  Dining                         DELI
+2026-12-02  checking          75.00      25.00  Dining                         AL FORNO
+2026-12-05  venmo_wallet     -45.00      -5.00  settles lunch.Jim, dinner.Jim  Jim Park | lunch + dinner
+2026-12-06  venmo_wallet     -25.00       0.00  settles dinner.Bob             Bob Lee | dinner
+Split lunch: DELI on 2026-11-20, 30.00, effective 15.00; Jim owes 0.00 of 15.00
+Split dinner: AL FORNO on 2026-12-02, 75.00, effective 25.00; Jim owes 0.00 of 25.00 (overpaid by 5.00); Bob owes 0.00 of 25.00
+Owed to you: Bob 0.00, Jim 0.00
+Report monthly: spending by category per month
+period   Dining  Uncategorized  Spending  Income     Net
+2026-11   15.00           0.00     15.00    0.00  -15.00
+2026-12   25.00           0.00     25.00    5.00  -20.00
+Report by_account: accounts [card, checking, venmo_wallet] per month
+period   account       Charged  Reimbursed  Spent  Money back  Uncategorized outflows  Unlinked inflows
+2026-11  card            30.00       15.00  15.00        0.00                       0                 0
+2026-11  checking         0.00        0.00   0.00        0.00                       0                 0
+2026-11  venmo_wallet     0.00        0.00   0.00        0.00                       0                 0
+2026-12  card             0.00        0.00   0.00        0.00                       0                 0
+2026-12  checking        75.00       50.00  25.00        0.00                       0                 0
+2026-12  venmo_wallet     0.00        0.00   0.00        5.00                       0                 0
+Total: Income 5.00 (Overpaid 5.00), Spending 40.00 (Dining 40.00), Net -35.00; 0 unlinked inflows not counted; 0 limit warnings

@@ -1,0 +1,1 @@
+divided_part_exceeds.rhm:18:7: the settles on `dinner.Sam` add up to more than the share (10.00): the transaction at ../../../data/synthetic/venmo_nov.csv:8 (2026-11-26, Sam Lee, -40.00) pays 30.00 (its `for` part) when 10.00 remains; mark it `settle dinner.Sam overpaid:` if the extra is a real overpayment

@@ -1,1 +1,1 @@
-settle_two_shares.rhm:19:7: the transaction at ../../../data/synthetic/venmo_nov.csv:8 (2026-11-26, Sam Lee, -40.00) is settled by both `settle dinner.Sam` (line 18) and `settle dinner.Alex`; a reimbursement settles at most one share
+settle_two_shares.rhm:19:7: the transaction at ../../../data/synthetic/venmo_nov.csv:8 (2026-11-26, Sam Lee, -40.00) is settled by both `settle dinner.Sam` (line 18) and `settle dinner.Alex`; a reimbursement settles one share, unless it is divided with `for`, as in `settle dinner.Alex: ... for 15.00`

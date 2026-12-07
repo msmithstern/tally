@@ -1,0 +1,2 @@
+divided_sum_inline.rhm:19:35: the `for` parts of the inline transaction at 
+divided_sum_inline.rhm:14:2 add up to 35.00, but the payment is 40.00; the parts must add up to the payment exactly

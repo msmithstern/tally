@@ -151,13 +151,16 @@ fun run_program(body, dir):
   | let settled = find_settled(txns, forms.filter(~keep: fun (f): f is_a SettleDecl), kind_of)
     // A settled reimbursement is not categorized; a rule that matches it
     // anyway is ignored for it, with a warning.
-    for ((i, st): settled):
+    for ((i, sts :: List): settled):
+      let st :: SettleDecl = sts[0]
+      let quoted = for List (st :: SettleDecl: sts): "`settle " +& st.split +& "." +& st.person +& "`"
+      let names = String.join(quoted, ", ")
       for (r :: RuleDecl: rules):
         when eval_pred(r.pred, txns[i], kind_of)
         | warn_record(location_of(st.split_at),
                       (if r.transfer | "transfer rule `" | "rule `") +& r.name +& "` also matches "
-                        +& describe_txn(txns[i]) +& ", which `settle " +& st.split +& "." +& st.person
-                        +& "` settles; the rule is ignored for it",
+                        +& describe_txn(txns[i]) +& ", which " +& names
+                        +& " settles; the rule is ignored for it",
                       "settled_rule", day_to_iso(txns[i].date), r.name,
                       format_cents(txns[i].amount), "", #false)
     let cats = for Map (t: txns, i: 0..):
@@ -167,7 +170,9 @@ fun run_program(body, dir):
                               settled, fun (i): cats[i], kind_of)
     let status = for Map ((i, c): cats):
       values(i, match settled.get(i, #false)
-                | st :: SettleDecl: "settles " +& st.split +& "." +& st.person
+                | sts :: List:
+                    let shares = for List (st :: SettleDecl: sts): st.split +& "." +& st.person
+                    "settles " +& String.join(shares, ", ")
                 | ~else: c)
     print_ledger(txns, result.effective, status)
     for (l: result.lines): println(l)
@@ -177,9 +182,7 @@ fun run_program(body, dir):
     let spending_categories = (for List (f: forms):
                                  keep_when f is_a CategoryDecl && !f.income
                                  f.name).sort()
-    let charge_index = for Map ((i, name): result.charges): values(name, i)
-    let rows = Rows(txns, result.effective, cats, settled, charge_index, income,
-                    spending_categories)
+    let rows = Rows(txns, result.effective, cats, result.parts, income, spending_categories)
     let category_decls = forms.filter(~keep: fun (f): f is_a CategoryDecl)
     check_income(rows, category_decls)
     let tables = print_reports(rows,

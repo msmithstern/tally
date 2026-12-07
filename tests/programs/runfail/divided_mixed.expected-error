@@ -1,0 +1,1 @@
+divided_mixed.rhm:19:7: the transaction at ../../../data/synthetic/venmo_nov.csv:8 (2026-11-26, Sam Lee, -40.00) is divided with `for` by `settle dinner.Sam` (line 18) but settled whole by `settle dinner.Alex`; when a payment is divided, every settle on it needs `for <amount>`

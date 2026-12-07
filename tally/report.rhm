@@ -91,34 +91,40 @@ class Flow(i :: Int, kind :: String, bucket :: maybe(String), value :: Int,
            applied :: Int, charge_account :: maybe(String), charge_date :: maybe(Int))
 
 // Everything the reports need from the run.
-class Rows(txns :: List, effective :: Map, cats :: Map, settled :: Map,
-           charge_index :: Map, income :: Set, spending_categories :: List)
+// `parts`: index of a settled payment -> [charge index, applied] per share.
+class Rows(txns :: List, effective :: Map, cats :: Map, parts :: Map,
+           income :: Set, spending_categories :: List)
 
+// One flow per row, except a settled payment: one flow per share it
+// settles, the first carrying the payment's excess.
 fun classify(r :: Rows) :: List:
-  for List (t :: Transaction: r.txns, i: 0..):
+  for values(acc :: List = []) (t :: Transaction: r.txns, i: 0..):
     let eff :: Int = r.effective[i]
-    match r.settled.get(i, #false)
-    | st :: SettleDecl:
-        let ci = r.charge_index[st.split]
-        let c :: Transaction = r.txns[ci]
-        // What was applied is Reimbursed on the charge's account only if
-        // the charge is a spending row (an outflow in an income category
-        // is not Charged either).
-        let spending_charge = !(r.cats[ci] && r.income.contains(r.cats[ci]))
-        if spending_charge
-        | Flow(i, "settled", "Overpaid", - eff, - t.amount + eff, c.account, c.date)
-        | Flow(i, "settled", "Overpaid", - eff, 0, #false, #false)
-    | ~else:
-        match r.cats[i]
-        | "Transfer": Flow(i, "transfer", #false, 0, 0, #false, #false)
-        | #false:
-            if t.amount < 0
-            | Flow(i, "unlinked", #false, 0, 0, #false, #false)
-            | Flow(i, "spending", "Uncategorized", eff, 0, #false, #false)
-        | c :: String:
-            if r.income.contains(c)
-            | Flow(i, "income", c, - eff, 0, #false, #false)
-            | Flow(i, "spending", c, eff, 0, #false, #false)
+    match r.parts.get(i, #false)
+    | ps :: List:
+        acc ++ (for List ([ci, applied]: ps, j: 0..):
+                  let c :: Transaction = r.txns[ci]
+                  let value = if j == 0 | - eff | 0
+                  // What was applied is Reimbursed on the charge's account
+                  // only if the charge is a spending row (an outflow in an
+                  // income category is not Charged either).
+                  let spending_charge = !(r.cats[ci] && r.income.contains(r.cats[ci]))
+                  if spending_charge
+                  | Flow(i, "settled", "Overpaid", value, applied, c.account, c.date)
+                  | Flow(i, "settled", "Overpaid", value, 0, #false, #false))
+    | ~else: acc.add(flow_of(r, t, i, eff))
+
+fun flow_of(r :: Rows, t :: Transaction, i :: Int, eff :: Int) :: Flow:
+  match r.cats[i]
+  | "Transfer": Flow(i, "transfer", #false, 0, 0, #false, #false)
+  | #false:
+      if t.amount < 0
+      | Flow(i, "unlinked", #false, 0, 0, #false, #false)
+      | Flow(i, "spending", "Uncategorized", eff, 0, #false, #false)
+  | c :: String:
+      if r.income.contains(c)
+      | Flow(i, "income", c, - eff, 0, #false, #false)
+      | Flow(i, "spending", c, eff, 0, #false, #false)
 
 fun add(m :: Map, k, v :: Int) :: Map:
   m ++ { k: m.get(k, 0) + v }

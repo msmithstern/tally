@@ -89,12 +89,12 @@ fun parse_form(g :: Syntax):
   | 'split $(name :: Identifier): $(clause :: Group); ...':
       parse_split(name, [clause, ...])
   | 'settle $(sp :: Identifier) . $(person :: Identifier): $(p :: Group)':
-      SettleDecl(name_of(sp), sp, name_of(person), person, parse_pred(p), head_of(p), #false)
+      parse_settle(sp, person, p, #false)
   | 'settle $(sp :: Identifier) . $(person :: Identifier) $(mark :: Term): $(p :: Group)':
       unless mark is_a Identifier && name_of(mark) == "overpaid"
       | static_error("expected `overpaid` or `:` after `" +& name_of(sp) +& "." +& name_of(person) +& "`",
                      mark)
-      SettleDecl(name_of(sp), sp, name_of(person), person, parse_pred(p), head_of(p), #true)
+      parse_settle(sp, person, p, #true)
   | 'export ledger to $(p :: String)':
       ExportDecl("ledger", head_of(g), #false, #false, p.unwrap(), p)
   | 'export warnings to $(p :: String)':
@@ -328,6 +328,32 @@ fun money_literal(v :: Syntax, what :: String) :: Int:
   | '- $(n :: Number)': - cents(n)
   | ~else: static_error(what +& " must be an amount such as 40.00", head_of(v))
 
+// `settle <split>.<Person> [overpaid]: <condition> [for <amount>]`. The
+// condition ends at the last top-level `for` (`for` is a reserved name,
+// so a condition cannot contain one of its own).
+fun parse_settle(sp :: Syntax, person :: Syntax, p :: Syntax, overpaid :: Boolean) :: SettleDecl:
+  let ts :: List = p.unwrap_group()
+  let k = for values(k = #false) (t: ts, j: 0..):
+    if t is_a Identifier && name_of(t) == "for" | j | k
+  match k
+  | j :: Int:
+      when j == 0
+      | static_error("expected a condition before `for`", ts[0])
+      let rest = ts.drop(j + 1)
+      when rest.length() != 1
+      | static_error("expected one amount after `for`, as in `for 15.00`",
+                     if rest.length() == 0 | ts[j] | rest[1])
+      let amt = rest[0]
+      let cents = money_literal(amt, "the amount after `for`")
+      when cents <= 0
+      | static_error("the amount after `for` must be positive (the part of the payment that settles this share)",
+                     amt)
+      SettleDecl(name_of(sp), sp, name_of(person), person, parse_pred_terms(ts.take(j), p),
+                 ts[0], overpaid, cents, amt)
+  | ~else:
+      SettleDecl(name_of(sp), sp, name_of(person), person, parse_pred(p), head_of(p), overpaid,
+                 #false, #false)
+
 // `limit <subject> <= | >= <amount> [per <period>]`
 fun parse_limit(subject :: Syntax, op :: Syntax, rest :: Syntax) :: LimitDecl:
   let o = to_string(op.unwrap_op())
@@ -414,7 +440,7 @@ fun usage(form :: String) :: String:
   | "export": "`export ledger to \"<file>\"`, `export report <name> to \"<file>\"` or `export warnings to \"<file>\"`"
   | "limit": "`limit <category, Spending, Income or Net> <= | >= <amount>`, optionally followed by `per <period>`"
   | "period": "`period <name>: every <N> weeks from \"YYYY-MM-DD\"`"
-  | "settle": "`settle <split>.<Person>: <condition>` or `settle <split>.<Person> overpaid: <condition>`"
+  | "settle": "`settle <split>.<Person>: <condition>` or `settle <split>.<Person> overpaid: <condition>`, either optionally ending in `for <amount>`"
 
 fun malformed(g :: Syntax):
   let head = head_of(g)

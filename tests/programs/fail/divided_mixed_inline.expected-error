@@ -1,0 +1,2 @@
+divided_mixed_inline.rhm:20:7: the inline transaction at 
+divided_mixed_inline.rhm:14:2 is divided with `for` by `settle dinner.Sam` (line 19) but settled whole by `settle dinner.Alex`; when a payment is divided, every settle on it needs `for <amount>`

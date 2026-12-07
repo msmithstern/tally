@@ -33,6 +33,9 @@ fun check_unique_names(decls :: List) :: Map:
     when builtin_categories.contains(d.name)
     | static_error("`" +& d.name +& "` is a built-in category and cannot be declared",
                    d.at)
+    when d.name == "for"
+    | static_error("`for` is reserved (it ends a settle's condition, as in `settle dinner.Sam: id == \"1111\" for 15.00`)",
+                   d.at)
     when limit_subjects.contains(d.name)
     | static_error("`" +& d.name +& "` is reserved (limits use Spending, Income and Net for totals)",
                    d.at)
@@ -192,17 +195,55 @@ fun check_splits(forms :: List, names :: Map):
     | static_error("the shares of split `" +& s.name +& "` add up to " +& format_cents(total)
                      +& ", more than the charge (" +& format_cents(known) +& ")",
                    s.at)
-  for (st: forms):
-    keep_when st is_a SettleDecl
-    let sp :: SplitDecl:
-      by_name.get(st.split, #false)
-        || static_error("`" +& st.split +& "` is not a declared split", st.split_at)
-    unless (for any (sh: sp.shares): sh.person == st.person)
-    | static_error("`" +& st.person +& "` has no share in split `" +& st.split +& "`", st.person_at)
-    for (a: account_refs(st.pred)):
-      check_account(AccountRef(a.name, a.at), names)
-    check_matches("the condition of `settle " +& st.split +& "." +& st.person +& "`",
-                  st.pred, st.pred_at)
+  // Settles on each inline payment (by origin), for the checks below.
+  let on_inline :: Map:
+    for values(on :: Map = {}) (st: forms):
+      keep_when st is_a SettleDecl
+      let sp :: SplitDecl:
+        by_name.get(st.split, #false)
+          || static_error("`" +& st.split +& "` is not a declared split", st.split_at)
+      unless (for any (sh: sp.shares): sh.person == st.person)
+      | static_error("`" +& st.person +& "` has no share in split `" +& st.split +& "`", st.person_at)
+      for (a: account_refs(st.pred)):
+        check_account(AccountRef(a.name, a.at), names)
+      let ms = check_matches("the condition of `settle " +& st.split +& "." +& st.person +& "`",
+                             st.pred, st.pred_at)
+      if ms.length() == 1
+      | let t :: Transaction = ms[0]
+        on ++ { t.origin: [t, on.get(t.origin, [t, []])[1].add(st)] }
+      | on
+  // A payment is settled whole by one settle, or divided by `for` parts
+  // that add up to it; it settles a share at most once.
+  for ((_, [t :: Transaction, sts :: List]): on_inline):
+    let name = fun (st :: SettleDecl): st.split +& "." +& st.person
+    for values(seen :: List = []) (st :: SettleDecl: sts):
+      when seen.contains(name(st))
+      | static_error("the inline transaction at " +& t.origin +& " settles `" +& name(st)
+                       +& "` twice; a payment settles a share at most once",
+                     st.split_at)
+      seen.add(name(st))
+    let parts = sts.filter(~keep: fun (st :: SettleDecl): st.part)
+    let wholes = sts.filter(~skip: fun (st :: SettleDecl): st.part)
+    cond
+    | parts.length() == 0 && sts.length() >= 2:
+        static_error("the inline transaction at " +& t.origin +& " is settled by both `settle "
+                       +& name(sts[0]) +& "` (line " +& line_of(sts[0].split_at) +& ") and `settle "
+                       +& name(sts[1]) +& "`; a reimbursement settles one share, unless it is divided with `for`",
+                     sts[1].split_at)
+    | parts.length() > 0 && wholes.length() > 0:
+        static_error("the inline transaction at " +& t.origin +& " is divided with `for` by `settle "
+                       +& name(parts[0]) +& "` (line " +& line_of(parts[0].split_at)
+                       +& ") but settled whole by `settle " +& name(wholes[0])
+                       +& "`; when a payment is divided, every settle on it needs `for <amount>`",
+                     wholes[0].split_at)
+    | parts.length() > 0:
+        let total = for values(n = 0) (st :: SettleDecl: parts): n + st.part
+        unless total == - t.amount
+        | static_error("the `for` parts of the inline transaction at " +& t.origin +& " add up to "
+                         +& format_cents(total) +& ", but the payment is " +& format_cents(- t.amount)
+                         +& "; the parts must add up to the payment exactly",
+                       parts[0].part_at)
+    | ~else: #void
   #void
 
 // ---------------------------------------------------------- reports

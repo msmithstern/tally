@@ -225,7 +225,7 @@ Per-account dedup keys do not catch these; transfer classification must.
 ## Semantics
 
 ### Names
-Accounts, people and categories share one namespace (approved). `Transfer` and `Overpaid` (built-in categories) and `Spending`, `Income`, `Net` (limit subjects, decided 2026-12-07) are reserved.
+Accounts, people and categories share one namespace (approved). `Transfer` and `Overpaid` (built-in categories) and `Spending`, `Income`, `Net` (limit subjects, decided 2026-12-07) are reserved, and so is `for` (it ends a settle's condition, decided 2026-12-07).
 
 ### Implementation notes (approved)
 - The program is parsed twice: at compile time (static checks, in `#%module-begin`) and again at run time from the embedded syntax (`quote-syntax`), so run-time errors can point at source locations too.
@@ -252,7 +252,15 @@ Case-insensitive. Both the field values and the predicate literals are normalize
 ### Splits and reimbursements
 - `split` identifies exactly one charge (by predicate) and declares each person's share.
 - `settle` links one reimbursement to one person's share. Primary form: Venmo ID (`id == "..."`). Fallback: any predicate. A settle predicate must match exactly one transaction, or it is an error.
-- A share may have several settles (e.g. paid back in instalments). The constraint is per share: the settles on a share must add up to <= the share (reimbursements compared by absolute value). Each reimbursement settles at most one share.
+- A share may have several settles (e.g. paid back in instalments). The constraint is per share: the settles on a share must add up to <= the share (reimbursements compared by absolute value).
+
+### Divided reimbursements (decided 2026-12-07, implemented before Lean)
+- One payment may be divided across several shares, of any people and splits: `settle lunch.Jim: id == "1111" for 15.00` and `settle dinner.Jim: id == "1111" for 25.00` (also `settle <s>.<P> overpaid: <cond> for <amount>`). The condition ends at the last top-level `for`; `for` is a reserved name.
+- A payment is settled whole by exactly one settle without `for`, or divided: every settle on it has `for`, and the parts add up EXACTLY to the payment (absolute value). Otherwise an error: static when a settle matches one inline transaction, else at run time. A payment settles a share at most once. This is per payment: other payments on the same split may be whole. Without `for`, a settle behaves exactly as before.
+- Each part is applied like a settle of its own (date order, then load order); `overpaid` works per part. A settled payment's effective amount = -(total excess over its parts), 0 if none; |raw| = sum of applied parts + total excess (asserted at run time).
+- Status lists every share in program order: `settles lunch.Jim, dinner.Jim`. Per-account Reimbursed counts each part under its own charge's account and period. Excess is `Overpaid` income in the payment's period and Money back on the account that received it, as before.
+- `for` amount: positive, at most 2 decimals, a number; otherwise a static error.
+- Tests: pass `split_divided` (Jim divided across lunch and dinner, Bob whole; ledger export), `split_divided_overpaid`; runfail `divided_parts_sum`, `divided_part_exceeds`, `divided_mixed`, `divided_same_share`; fail `for_*`, `divided_*_inline`, `reserved_for`.
 - Effective amount = charge minus linked reimbursements. Raw amount unchanged.
 - Queries: outstanding balance per person.
 
@@ -353,7 +361,7 @@ Implemented in stage 5 (decided 2026-12-05):
 
 Implemented in stage 6 (decided 2026-12-06): `split` / `settle` (`tally/split.rhm`, checks in `tally/check.rhm`).
 - Static: split without/with repeated `charge:`, unknown clause, no shares; share for an undeclared or non-person name, repeated person, <= 0, more than 2 decimals; duplicate split name; settle naming an unknown split or a person without a share in it; malformed settle; bad `overpaid` marker; undeclared accounts in conditions. Against the inline `transactions` (deduplicated on their own, a lower bound on what the run keeps): a charge or settle condition matching 2+ inline rows; matching none when the program has no `load`s; shares exceeding a charge known from one inline match or a top-level `amount == X`.
-- Dynamic: charge or settle condition matching 0 or 2+ transactions; charge not an outflow, or a Transfer; one transaction the charge of two splits; shares exceeding the charge; settled transaction not an inflow, or marked a transfer by its bank export; one reimbursement settling two shares; settles on a share exceeding it (unless `overpaid`).
+- Dynamic: charge or settle condition matching 0 or 2+ transactions; charge not an outflow, or a Transfer; one transaction the charge of two splits; shares exceeding the charge; settled transaction not an inflow, or marked a transfer by its bank export; one reimbursement settling two shares without `for`; settles on a share exceeding it (unless `overpaid`). Divided payments (2026-12-07): parts not adding up to the payment; whole and `for` mixed on one payment; a payment settling one share twice; a part exceeding what remains of its share (unless `overpaid`). Static (2026-12-07): bad `for` amount (missing, not a number, <= 0, more than 2 decimals, extra terms, no condition before it); the divided-payment errors when detectable on inline data; declaring `for`.
 - Interpretation: a settled transaction that a `transfer` rule matches is a warning (rule ignored), like any rule, per "Settled reimbursements"; only a transfer marked by the source itself is an error.
 - Warning (run time only): a rule (category or transfer) that also matches a settled transaction; the rule is ignored for it.
 - Ledger: every row has raw and effective amounts and a status (category, `Transfer`, `settles <split>.<Person>`, or `-`). After the ledger, one summary line per split ("Split dinner: AL FORNO on 2026-11-25, 100.00, effective 20.00; Sam owes 0.00 of 40.00; ...") and "Owed to you: <Person> <amount>, ...".
@@ -380,7 +388,7 @@ Dynamic errors:
 - Split charge matches zero or multiple transactions in loaded data
 - Settle predicate matches zero or multiple transactions
 - Reimbursements settled against a share add up to more than the share
-- One reimbursement settled against two shares
+- One reimbursement settled against two shares without `for`; `for` parts not adding up exactly to their payment; whole and `for` mixed on one payment; a payment settling one share twice
 - Negative income in a calendar month for an income category (see "Income categories"; fixed calendar months regardless of reports, decided 2026-12-07)
 - Negative savings balance (indicates bad or missing data; see "Savings balance and unlinked inflows")
 
@@ -410,7 +418,7 @@ Error messages use domain terms and point to the source location, e.g. "rules `g
 A small model of the core: transactions (amounts as `Int` cents), predicates and their evaluation, categorization, splits/settles and effective amount, and (optionally) dedup. Show the user the theorem statements (and the model definitions they depend on) BEFORE writing proofs.
 Required theorems:
 1. If no two categorization rules overlap (for distinct rules r1, r2 and every transaction t, not both match t), every transaction gets at most one category.
-2. (Updated 2026-12-07 to cover `overpaid`.) Model each settle's APPLIED amount: settles on a share are applied in order, each capped at what remains of its share (an unmarked settle larger than what remains is rejected, a marked one is capped). Hypotheses are on applied amounts: for every share, the applied amounts on it sum to <= the share, and the shares sum to <= the charge. Conclusion: 0 <= effective amount <= charge, where effective = charge - sum of applied amounts. (Several settles per share allowed.) Show the user the theorem statements and the definitions they depend on BEFORE writing proofs.
+2. (Updated 2026-12-07 to cover `overpaid`.) Model each settle's APPLIED amount: settles on a share are applied in order, each capped at what remains of its share (an unmarked settle larger than what remains is rejected, a marked one is capped). Hypotheses are on applied amounts: for every share, the applied amounts on it sum to <= the share, and the shares sum to <= the charge. Conclusion: 0 <= effective amount <= charge, where effective = charge - sum of applied amounts. (Several settles per share allowed.) Updated 2026-12-07 for divided payments: the model uses applied amounts per PART (a `for` part, or a whole payment), and a payment-side lemma shows each payment = sum of its applied parts + its excess. Show the user the theorem statements and the definitions they depend on BEFORE writing proofs.
 Optional:
 3. Dedup: originally "idempotent", but with per-file counts that is false (see Dedup). Restate before proving (e.g. the kept count per key equals the max per-file count), or drop it.
 Points to settle when stating them:

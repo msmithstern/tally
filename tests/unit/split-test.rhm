@@ -18,17 +18,23 @@ fun txn(merchant :: String, amount :: Int, date :: String, ~memo: memo :: String
 
 def kind_of = { "card": "credit" }
 
-fun settle(person :: String, memo :: String, ~overpaid: overpaid :: Boolean = #false) :: SettleDecl:
-  SettleDecl("dinner", 'dinner', person, 'p', parse_pred('memo == $memo'), 'p', overpaid)
+fun settle(person :: String, memo :: String, ~overpaid: overpaid :: Boolean = #false,
+           ~split: split :: String = "dinner", ~part: part :: maybe(Int) = #false) :: SettleDecl:
+  SettleDecl(split, 'dinner', person, 'p', parse_pred('memo == $memo'), 'p', overpaid,
+             part, if part | 'amt' | #false)
 
-fun dinner(shares :: List) :: SplitDecl:
-  SplitDecl("dinner", 'dinner', parse_pred('merchant == "AL FORNO"'), 'c',
+fun dinner(shares :: List, ~name: name :: String = "dinner",
+           ~merchant: merchant :: String = "AL FORNO") :: SplitDecl:
+  SplitDecl(name, 'dinner', parse_pred('merchant == $merchant'), 'c',
             for List ([p, n]: shares): ShareDecl(p, 'p', n))
 
 // Runs find_settled and apply_splits on `txns`; nothing is categorized.
 fun run(txns :: List, split :: SplitDecl, settles :: List) :: SplitResult:
+  run_all(txns, [split], settles)
+
+fun run_all(txns :: List, splits :: List, settles :: List) :: SplitResult:
   let settled = find_settled(txns, settles, kind_of)
-  apply_splits(txns, [split], settles, settled, fun (i): #false, kind_of)
+  apply_splits(txns, splits, settles, settled, fun (i): #false, kind_of)
 
 def charge = txn("AL FORNO", 10000, "2026-11-25")
 
@@ -81,3 +87,37 @@ block:
               txn("SAM", -3000, "2026-11-26", ~memo: "FIRST"),
               txn("SAM", -3000, "2026-11-26", ~memo: "SECOND")]
   check run(txns, dinner([["Sam", 4000]]), [settle("Sam", "SECOND"), settle("Sam", "FIRST")]) ~throws "test:SAMSECOND (2026-11-26, SAM, -30.00) pays 30.00 when 10.00 remains"
+
+// One payment divided between two splits with `for`: each part is
+// applied to its own share; parts are recorded per charge.
+def lunch_charge = txn("DELI", 3000, "2026-11-20")
+block:
+  let txns = [charge, lunch_charge, txn("JIM", -4000, "2026-11-27", ~memo: "J")]
+  let r = run_all(txns,
+                  [dinner([["Jim", 2500]]), dinner([["Jim", 1500]], ~name: "lunch", ~merchant: "DELI")],
+                  [settle("Jim", "J", ~split: "lunch", ~part: 1500),
+                   settle("Jim", "J", ~part: 2500)])
+  check r.effective ~is { 0: 7500, 1: 1500, 2: 0 }
+  check r.parts ~is { 2: [[0, 2500], [1, 1500]] }
+
+// An overpaid part: capped at its share; the payment's effective amount
+// is minus the excess.
+block:
+  let txns = [charge, lunch_charge, txn("JIM", -4000, "2026-11-27", ~memo: "J")]
+  let r = run_all(txns,
+                  [dinner([["Jim", 2000]]), dinner([["Jim", 1500]], ~name: "lunch", ~merchant: "DELI")],
+                  [settle("Jim", "J", ~split: "lunch", ~part: 1500),
+                   settle("Jim", "J", ~part: 2500, ~overpaid: #true)])
+  check r.effective ~is { 0: 8000, 1: 1500, 2: -500 }
+
+// Parts that do not add up to the payment; whole and `for` mixed; one
+// share settled twice by a payment.
+block:
+  let txns = [charge, lunch_charge, txn("JIM", -4000, "2026-11-27", ~memo: "J")]
+  let splits = [dinner([["Jim", 2500]]), dinner([["Jim", 1500]], ~name: "lunch", ~merchant: "DELI")]
+  check run_all(txns, splits, [settle("Jim", "J", ~split: "lunch", ~part: 1500),
+                               settle("Jim", "J", ~part: 2000)]) ~throws "add up to 35.00 (lunch.Jim 15.00, dinner.Jim 20.00), but the payment is 40.00"
+  check run_all(txns, splits, [settle("Jim", "J", ~split: "lunch", ~part: 1500),
+                               settle("Jim", "J")]) ~throws "but settled whole by `settle dinner.Jim`"
+  check run_all(txns, splits, [settle("Jim", "J", ~part: 1500),
+                               settle("Jim", "J", ~part: 2500)]) ~throws "settles `dinner.Jim` twice"

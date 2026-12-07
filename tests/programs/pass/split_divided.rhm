@@ -1,0 +1,50 @@
+#lang tally
+
+// One payment divided across shares of two splits with `for`. Jim pays
+// 40.00 once (Venmo, December 5) for his lunch share (15.00, a November
+// charge on the card) and his dinner share (25.00, a December charge
+// from checking). Bob pays his dinner share whole. Expected:
+// - DELI 30.00, effective 15.00; AL FORNO 75.00, effective 25.00.
+// - Jim's payment: status `settles lunch.Jim, dinner.Jim`, effective 0.00.
+// - Reimbursed goes to each part's charge: card 15.00 in November (the
+//   charge's month, though Jim paid in December), checking 50.00 in
+//   December (Jim's 25.00 and Bob's 25.00).
+// - Spending: Dining 15.00 in November, 25.00 in December; 40.00 total =
+//   card Spent 15.00 + checking Spent 25.00.
+
+account card: credit
+account checking: checking
+account venmo_wallet: checking
+person Jim
+person Bob
+category Dining
+
+transactions card_data into card:
+  txn(date: "2026-11-20", merchant: "DELI", amount: 30.00)
+transactions bank_data into checking:
+  txn(date: "2026-12-02", merchant: "AL FORNO", amount: 75.00)
+transactions venmo_data into venmo_wallet:
+  txn(date: "2026-12-05", merchant: "Jim Park", amount: -40.00, memo: "lunch + dinner", id: "1111")
+  txn(date: "2026-12-06", merchant: "Bob Lee", amount: -25.00, memo: "dinner", id: "2222")
+
+rule dining:
+  when: (account == card && merchant == "DELI") || (account == checking && merchant == "AL FORNO")
+  then: Dining
+
+split lunch:
+  charge: account == card && merchant == "DELI"
+  share Jim: 15.00
+
+split dinner:
+  charge: account == checking && merchant == "AL FORNO"
+  share Jim: 25.00
+  share Bob: 25.00
+
+settle lunch.Jim: id == "1111" for 15.00
+settle dinner.Jim: id == "1111" for 25.00
+settle dinner.Bob: id == "2222"
+
+report monthly: spending by category per month
+report by_account: accounts [card, checking, venmo_wallet] per month
+
+export ledger to "out/ledger.csv"

@@ -1,0 +1,5 @@
+date,account,merchant,memo,id,amount,effective,status
+2026-11-20,card,DELI,,,30.00,15.00,Dining
+2026-12-02,checking,AL FORNO,,,75.00,25.00,Dining
+2026-12-05,venmo_wallet,Jim Park,lunch + dinner,1111,-40.00,0.00,"settles lunch.Jim, dinner.Jim"
+2026-12-06,venmo_wallet,Bob Lee,dinner,2222,-25.00,0.00,settles dinner.Bob

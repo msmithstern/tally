@@ -1,0 +1,45 @@
+#lang tally
+
+// An overpaid `for` part. Jim pays 45.00 once: 15.00 for his lunch share
+// and 30.00 for his 25.00 dinner share, marked `overpaid`. Expected:
+// - dinner applies 25.00; the excess 5.00 is Jim's payment's effective
+//   amount (-5.00), Overpaid income in December, and Money back on
+//   venmo_wallet in December.
+// - Split dinner: Jim owes 0.00 of 25.00 (overpaid by 5.00).
+// - Spending as in split_divided.rhm (40.00); Income 5.00, Net -35.00.
+
+account card: credit
+account checking: checking
+account venmo_wallet: checking
+person Jim
+person Bob
+category Dining
+
+transactions card_data into card:
+  txn(date: "2026-11-20", merchant: "DELI", amount: 30.00)
+transactions bank_data into checking:
+  txn(date: "2026-12-02", merchant: "AL FORNO", amount: 75.00)
+transactions venmo_data into venmo_wallet:
+  txn(date: "2026-12-05", merchant: "Jim Park", amount: -45.00, memo: "lunch + dinner", id: "1111")
+  txn(date: "2026-12-06", merchant: "Bob Lee", amount: -25.00, memo: "dinner", id: "2222")
+
+rule dining:
+  when: (account == card && merchant == "DELI") || (account == checking && merchant == "AL FORNO")
+  then: Dining
+
+split lunch:
+  charge: account == card && merchant == "DELI"
+  share Jim: 15.00
+
+split dinner:
+  charge: account == checking && merchant == "AL FORNO"
+  share Jim: 25.00
+  share Bob: 25.00
+
+settle lunch.Jim: id == "1111" for 15.00
+settle dinner.Jim overpaid: id == "1111" for 30.00
+settle dinner.Bob: id == "2222"
+
+report monthly: spending by category per month
+report by_account: accounts [card, checking, venmo_wallet] per month
+

@@ -1,0 +1,1 @@
+divided_parts_sum.rhm:18:51: the `for` parts of the transaction at ../../../data/synthetic/venmo_nov.csv:8 (2026-11-26, Sam Lee, -40.00) add up to 35.00 (dinner.Sam 10.00, dinner.Alex 25.00), but the payment is 40.00; the parts must add up to the payment exactly

@@ -1,0 +1,1 @@
+reserved_for.rhm:5:8: `for` is reserved (it ends a settle's condition, as in `settle dinner.Sam: id == "1111" for 15.00`)

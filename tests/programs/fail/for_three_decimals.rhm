@@ -1,0 +1,19 @@
+#lang tally
+
+// A for amount with 3 decimals.
+
+account card: credit
+account venmo: checking
+person Sam
+person Alex
+category Dining
+
+transactions card_rows into card:
+  txn(date: "2026-11-25", merchant: "AL FORNO", amount: 100.00)
+transactions venmo_rows into venmo:
+  txn(date: "2026-11-26", merchant: "Sam Lee", amount: -40.00, id: "042")
+split dinner:
+  charge: merchant == "AL FORNO"
+  share Sam: 40.00
+  share Alex: 40.00
+settle dinner.Sam: id == "042" for 25.001

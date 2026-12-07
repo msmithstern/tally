@@ -3,7 +3,9 @@
 // Splits and settles at run time (after loading and dedup).
 //
 // `split <name>:` identifies one charge and declares each person's share;
-// `settle <split>.<Person>:` links one reimbursement to one share. A
+// `settle <split>.<Person>:` links one reimbursement to one share, or,
+// with `for <amount>`, that part of a reimbursement divided among several
+// shares (of any people and splits). A
 // settled reimbursement counts only through its charge: the charge's
 // effective amount is its raw amount minus what is applied from the
 // settles on its shares, and the reimbursement is not categorized.
@@ -11,9 +13,9 @@
 // A share's settles are applied in date order (ties: load order). A
 // settle larger than what remains of the share is an error, unless it is
 // marked `overpaid`: then it applies only what remains, and the rest is
-// the excess. A settled row's effective amount is minus its excess (0 if
-// none), so on every settled row raw = applied + effective (applied and
-// raw being negative, as inflows are).
+// the excess. Each `for` part is a settle of its own. A settled row's
+// effective amount is minus its total excess (0 if none), so on every
+// settled row raw = -(sum of applied parts) + effective.
 //
 // Transactions are identified by their index in the run's list.
 
@@ -52,34 +54,67 @@ fun exactly_one(what :: String, p :: Pred, at :: Syntax, txns :: List, kind_of :
                   +& "); it must match exactly one",
                 at)
 
-// Index of each settled transaction -> its SettleDecl. Each settle must
-// match exactly one transaction, an inflow that its source does not mark
-// as a transfer, and no transaction may be settled twice.
+// Index of each settled transaction (a payment) -> the settles on it, in
+// program order. Each settle must match exactly one transaction, an
+// inflow that its source does not mark as a transfer. A payment is
+// settled whole by one settle, or divided among several with `for`
+// parts that add up exactly to it (by absolute value); it settles each
+// share at most once.
 fun find_settled(txns :: List, settles :: List, kind_of :: Map) :: Map:
-  for values(settled :: Map = {}) (st :: SettleDecl: settles):
-    let i = exactly_one("the condition of `settle " +& settle_name(st) +& "`",
-                        st.pred, st.pred_at, txns, kind_of)
+  let settled :: Map:
+    for values(settled :: Map = {}) (st :: SettleDecl: settles):
+      let i = exactly_one("the condition of `settle " +& settle_name(st) +& "`",
+                          st.pred, st.pred_at, txns, kind_of)
+      let t :: Transaction = txns[i]
+      unless t.amount < 0
+      | run_error("`settle " +& settle_name(st) +& "` matches " +& describe_txn(t)
+                    +& ", which is not money coming in; a settle links a reimbursement",
+                  st.pred_at)
+      when t.transfer
+      | run_error("`settle " +& settle_name(st) +& "` matches " +& describe_txn(t)
+                    +& ", which its bank export marks as a transfer",
+                  st.pred_at)
+      let prev :: List = settled.get(i, [])
+      for (p :: SettleDecl: prev):
+        when p.split == st.split && p.person == st.person
+        | run_error(describe_txn(t) +& " settles `" +& settle_name(st) +& "` twice (also at line "
+                      +& line_of(p.split_at) +& "); a payment settles a share at most once",
+                    st.split_at)
+      settled ++ { i: prev.add(st) }
+  for (i: settled.keys().sort()):
     let t :: Transaction = txns[i]
-    unless t.amount < 0
-    | run_error("`settle " +& settle_name(st) +& "` matches " +& describe_txn(t)
-                  +& ", which is not money coming in; a settle links a reimbursement",
-                st.pred_at)
-    when t.transfer
-    | run_error("`settle " +& settle_name(st) +& "` matches " +& describe_txn(t)
-                  +& ", which its bank export marks as a transfer",
-                st.pred_at)
-    match settled.get(i, #false)
-    | prev :: SettleDecl:
-        run_error(describe_txn(t) +& " is settled by both `settle " +& settle_name(prev)
-                    +& "` (line " +& line_of(prev.split_at) +& ") and `settle "
-                    +& settle_name(st) +& "`; a reimbursement settles at most one share",
-                  st.split_at)
-    | ~else: settled ++ { i: st }
+    let sts :: List = settled[i]
+    let parts = sts.filter(~keep: fun (st :: SettleDecl): st.part)
+    let wholes = sts.filter(~skip: fun (st :: SettleDecl): st.part)
+    cond
+    | parts.length() == 0 && sts.length() >= 2:
+        run_error(describe_txn(t) +& " is settled by both `settle " +& settle_name(sts[0])
+                    +& "` (line " +& line_of(sts[0].split_at) +& ") and `settle "
+                    +& settle_name(sts[1]) +& "`; a reimbursement settles one share, unless it is divided with `for`, as in `settle "
+                    +& settle_name(sts[1]) +& ": ... for 15.00`",
+                  sts[1].split_at)
+    | parts.length() > 0 && wholes.length() > 0:
+        run_error(describe_txn(t) +& " is divided with `for` by `settle " +& settle_name(parts[0])
+                    +& "` (line " +& line_of(parts[0].split_at) +& ") but settled whole by `settle "
+                    +& settle_name(wholes[0]) +& "`; when a payment is divided, every settle on it needs `for <amount>`",
+                  wholes[0].split_at)
+    | parts.length() > 0:
+        let total = for values(n = 0) (st :: SettleDecl: parts): n + st.part
+        let listed = for List (st :: SettleDecl: parts): settle_name(st) +& " " +& format_cents(st.part)
+        unless total == - t.amount
+        | run_error("the `for` parts of " +& describe_txn(t) +& " add up to " +& format_cents(total)
+                      +& " (" +& String.join(listed, ", ") +& "), but the payment is " +& format_cents(- t.amount)
+                      +& "; the parts must add up to the payment exactly",
+                    parts[0].part_at)
+    | ~else: #void
+  settled
 
 // `effective`: index -> effective amount (every transaction).
 // `charges`: index -> split name, for split charges.
 // `lines`: the split summary, one line per split, then who owes what.
-class SplitResult(effective :: Map, charges :: Map, lines :: List)
+// `parts`: index of a settled payment -> [charge index, applied cents]
+// for each share it settles (applied is positive, at most the part).
+class SplitResult(effective :: Map, charges :: Map, lines :: List, parts :: Map)
 
 // `category_of(i)` is a transaction's category (or "Transfer", or #false).
 fun apply_splits(txns :: List, splits :: List, settles :: List, settled :: Map,
@@ -112,45 +147,57 @@ fun apply_splits(txns :: List, splits :: List, settles :: List, settled :: Map,
       charges ++ { i: s.name }
   let charge_of = for Map ((i, name): charges): values(name, i)
   // Apply each share's settles.
-  let (effective, lines, owed):
-    for values(effective :: Map = {}, lines :: List = [], owed :: Map = {}):
+  // Each settle is a part of its payment: its `for` amount, or the whole
+  // payment. A settled payment's effective amount is minus the total
+  // excess over its parts.
+  let (effective, lines, owed, applied_parts):
+    for values(effective :: Map = {}, lines :: List = [], owed :: Map = {}, applied_parts :: Map = {}):
       each s :: SplitDecl: splits
       let ci = charge_of[s.name]
-      let (eff, parts, owed2, applied_total):
-        for values(eff :: Map = effective, parts :: List = [], owed2 :: Map = owed, total = 0):
+      let (eff, texts, owed2, applied_total, aps):
+        for values(eff :: Map = effective, texts :: List = [], owed2 :: Map = owed, total = 0,
+                   aps :: Map = applied_parts):
           each sh :: ShareDecl: s.shares
-          let mine = for List ((i, st): settled):
-            keep_when st.split == s.name && st.person == sh.person
-            i
-          let ordered = mine.sort(fun (a, b):
+          let mine = for List ((i, sts): settled):
+            let st = sts.find(fun (st :: SettleDecl): st.split == s.name && st.person == sh.person)
+            keep_when st
+            [i, st]
+          let ordered = mine.sort(fun ([a, _], [b, _]):
                                     let ta :: Transaction = txns[a]
                                     let tb :: Transaction = txns[b]
                                     if ta.date == tb.date | a < b | ta.date < tb.date)
-          let (eff2, remaining, excess):
-            for values(e :: Map = eff, remaining = sh.amount, excess = 0) (i: ordered):
-              let st :: SettleDecl = settled[i]
-              let paid = - txns[i].amount
-              cond
-              | paid <= remaining: values(e ++ { i: 0 }, remaining - paid, excess)
-              | st.overpaid:
-                  values(e ++ { i: - (paid - remaining) }, 0, excess + paid - remaining)
-              | ~else:
-                  run_error("the settles on `" +& s.name +& "." +& sh.person +& "` add up to more than the share ("
-                              +& format_cents(sh.amount) +& "): " +& describe_txn(txns[i])
-                              +& " pays " +& format_cents(paid) +& " when " +& format_cents(remaining)
-                              +& " remains; mark it `settle " +& s.name +& "." +& sh.person
-                              +& " overpaid:` if the extra is a real overpayment",
-                            st.split_at)
-          let part = sh.person +& " owes " +& format_cents(remaining) +& " of " +& format_cents(sh.amount)
+          let (eff2, remaining, excess, aps2):
+            for values(e :: Map = eff, remaining = sh.amount, excess = 0, aps2 :: Map = aps):
+              each [i, st :: SettleDecl]: ordered
+              let paid = st.part || - txns[i].amount
+              let applied = math.min(paid, remaining)
+              let over = paid - applied
+              when over > 0 && !st.overpaid
+              | run_error("the settles on `" +& s.name +& "." +& sh.person +& "` add up to more than the share ("
+                            +& format_cents(sh.amount) +& "): " +& describe_txn(txns[i])
+                            +& " pays " +& format_cents(paid)
+                            +& (if st.part | " (its `for` part)" | "")
+                            +& " when " +& format_cents(remaining)
+                            +& " remains; mark it `settle " +& s.name +& "." +& sh.person
+                            +& " overpaid:` if the extra is a real overpayment",
+                          st.split_at)
+              values(e ++ { i: e.get(i, 0) - over }, remaining - applied, excess + over,
+                     aps2 ++ { i: aps2.get(i, []).add([ci, applied]) })
+          let text = sh.person +& " owes " +& format_cents(remaining) +& " of " +& format_cents(sh.amount)
                        +& (if excess > 0 | " (overpaid by " +& format_cents(excess) +& ")" | "")
-          values(eff2, parts.add(part), owed2 ++ { sh.person: owed2.get(sh.person, 0) + remaining },
-                 total + sh.amount - remaining)
+          values(eff2, texts.add(text), owed2 ++ { sh.person: owed2.get(sh.person, 0) + remaining },
+                 total + sh.amount - remaining, aps2)
       let t :: Transaction = txns[ci]
       let eff_charge = t.amount - applied_total
       let line = "Split " +& s.name +& ": " +& t.merchant +& " on " +& day_to_iso(t.date) +& ", "
                    +& format_cents(t.amount) +& ", effective " +& format_cents(eff_charge) +& "; "
-                   +& String.join(parts, "; ")
-      values(eff ++ { ci: eff_charge }, lines.add(line), owed2)
+                   +& String.join(texts, "; ")
+      values(eff ++ { ci: eff_charge }, lines.add(line), owed2, aps)
+  // Every settled payment: raw = -(applied over its parts) + effective.
+  for ((i, ps): applied_parts):
+    let applied = for values(n = 0) ([_, a]: ps): n + a
+    unless txns[i].amount == - applied + effective[i]
+    | error("internal error: a settled payment's parts do not add up: " +& describe_txn(txns[i]))
   let all_effective = for Map (t: txns, i: 0..):
     values(i, effective.get(i, t.amount))
   let owed_line:
@@ -159,4 +206,4 @@ fun apply_splits(txns :: List, splits :: List, settles :: List, settled :: Map,
     | ["Owed to you: " +& String.join(for List (p: owed.keys().sort()):
                                         p +& " " +& format_cents(owed[p]),
                                       ", ")]
-  SplitResult(all_effective, charges, lines ++ owed_line)
+  SplitResult(all_effective, charges, lines ++ owed_line, applied_parts)

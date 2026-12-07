@@ -1,0 +1,1 @@
+divided_same_share.rhm:19:7: the transaction at ../../../data/synthetic/venmo_nov.csv:8 (2026-11-26, Sam Lee, -40.00) settles `dinner.Alex` twice (also at line 18); a payment settles a share at most once

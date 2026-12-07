@@ -57,7 +57,9 @@ what changed and why.
 - **Splits and reimbursements are explicit.** The proposal's
   by-merchant split is replaced by `split` (identifies exactly one
   charge, declares shares) and `settle` (links a specific reimbursement,
-  by Venmo ID or by predicate, to one share). A share may be settled in
+  by Venmo ID or by predicate, to one share; `... for 15.00` divides one
+payment across several shares, the parts adding up exactly to the
+payment). A share may be settled in
   several instalments; their total may not exceed the share, unless a
   settle is marked `overpaid` (`settle dinner.Sam overpaid: ...`). A
   marked overpayment counts only up to what remains of the share, so a

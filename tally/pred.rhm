@@ -23,7 +23,7 @@ import:
 
 export:
   Pred PAnd POr PNot PText PNum PAccount PKind
-  parse_pred eval_pred pred_fields account_refs
+  parse_pred parse_pred_terms eval_pred pred_fields account_refs
 
 class Pred(): nonfinal
 class PAnd(left :: Pred, right :: Pred): extends Pred
@@ -71,7 +71,12 @@ class Cursor(ts :: List, mutable i :: Int, whole :: Syntax):
 
 // A predicate from the group after `when:` (or `charge:` ...).
 fun parse_pred(g :: Syntax) :: Pred:
-  let c = Cursor(g.unwrap_group(), 0, g)
+  parse_pred_terms(g.unwrap_group(), g)
+
+// A predicate from some of a group's terms (a settle's condition, before
+// `for <amount>`). `g` is the whole group.
+fun parse_pred_terms(ts :: List, g :: Syntax) :: Pred:
+  let c = Cursor(ts, 0, g)
   let p = parse_or(c)
   match c.peek()
   | #false: p

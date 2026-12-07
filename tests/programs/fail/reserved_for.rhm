@@ -1,0 +1,5 @@
+#lang tally
+
+// `for` is reserved: as an account name it would end a settle condition early.
+
+account for: checking

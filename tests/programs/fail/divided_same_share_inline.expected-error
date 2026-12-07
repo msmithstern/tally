@@ -1,0 +1,2 @@
+divided_same_share_inline.rhm:20:7: the inline transaction at 
+divided_same_share_inline.rhm:14:2 settles `dinner.Sam` twice; a payment settles a share at most once

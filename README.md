@@ -93,6 +93,16 @@ be paid back in instalments, but not past the share: if someone really
 did pay too much, write `settle dinner.Sam overpaid: ...`, and only what
 remains of the share is applied (the summary shows the overpayment).
 
+One payment can cover several shares, of different people or splits.
+Divide it with `for`; the parts must add up exactly to the payment:
+```
+settle lunch.Jim: id == "1111" for 15.00
+settle dinner.Jim: id == "1111" for 25.00
+```
+Every settle on a divided payment needs `for` (`overpaid` works per
+part), and its ledger status lists every share: `settles lunch.Jim,
+dinner.Jim`. `for` is a reserved name.
+
 ## Writing rules
 No transaction may match two rules (Z3 checks every pair when the
 program compiles), so rules have to be disjoint. Two habits make that
