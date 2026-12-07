@@ -39,9 +39,27 @@
 (define racket (beside-racket "racket"))
 (define raco (beside-racket "raco"))
 
-;; The environment for a program: X.env's settings, if any.
+;; Each program's exports go to a fresh temporary directory: TALLY_TEST_OUT
+;; (test-only) makes Tally resolve export paths against it, so the suite
+;; writes nothing into the repository.
+(define out-dirs (make-hash))
+(define (out-dir-for f)
+  (hash-ref! out-dirs f (lambda () (make-temporary-directory "tally-test-~a"))))
+
+;; All files under dir, as (relative-path . contents).
+(define (files-under d)
+  (define dir (simplify-path d))
+  (if (directory-exists? dir)
+      (for/list ([p (in-directory dir)] #:when (file-exists? p))
+        (cons (path->string (find-relative-path dir (simplify-path p))) (file->string p)))
+      '()))
+
+;; The environment for a program: X.env's settings, if any, and
+;; TALLY_TEST_OUT.
 (define (env-for f)
   (define env (environment-variables-copy (current-environment-variables)))
+  (environment-variables-set! env #"TALLY_TEST_OUT"
+                              (string->bytes/utf-8 (path->string (out-dir-for f))))
   (define file (path-replace-extension f #".env"))
   (when (file-exists? file)
     (for ([line (in-list (file->lines file))]
@@ -136,10 +154,22 @@
      (define err (string-append make-err run-err))
      (define expected-file (with-ext f #".expected"))
      (define warnings-file (with-ext f #".expected-warnings"))
+     ;; X.files/<name>: each must equal the exported file of that name.
+     (define expected-files (files-under (path-replace-extension f #".files")))
+     (define exported (files-under (out-dir-for f)))
+     (define file-problems
+       (for/list ([ef (in-list expected-files)]
+                  #:unless (equal? (cdr ef) (cond [(assoc (car ef) exported) => cdr] [else #f])))
+         (format "exported file ~a differs.\nexpected:\n~a\ngot:\n~a" (car ef) (cdr ef)
+                 (cond [(assoc (car ef) exported) => cdr] [else "(not written)"]))))
+     (define exported-text (apply string-append (map cdr exported)))
      (cond
        [(not ran?) (fail! name (string-append "failed when run:\n" err))]
        [(pair? (leaked (string-append out err)))
         (fail! name (format "printed an account number: ~a" (leaked (string-append out err))))]
+       [(pair? (leaked exported-text))
+        (fail! name (format "exported an account number: ~a" (leaked exported-text)))]
+       [(pair? file-problems) (fail! name (string-join file-problems "\n"))]
        [(and (file-exists? expected-file)
              (not (equal? out (file->string expected-file))))
         (fail! name (format "output differs.\nexpected:\n~a\ngot:\n~a"
@@ -165,6 +195,8 @@
      (define text (string-append out err))
      (cond
        [ran? (fail! name "ran without error, but it should have failed")]
+       [(pair? (files-under (out-dir-for f)))
+        (fail! name (format "failed but wrote files: ~a" (map car (files-under (out-dir-for f)))))]
        [(pair? (leaked text))
         (fail! name (format "printed an account number: ~a" (leaked text)))]
        [(pair? (missing-lines expected-file text))
@@ -191,6 +223,10 @@
         (fail! name (format "error output lacks:\n~a\nerror output was:\n~a"
                             (string-join missing "\n") text))]
        [else (pass! name)])]))
+
+;; Remove the temporary export directories.
+(for ([d (in-hash-values out-dirs)])
+  (when (directory-exists? d) (delete-directory/files d)))
 
 (printf "\n~a passed, ~a failed\n" passed (length failures))
 (exit (if (null? failures) 0 1))

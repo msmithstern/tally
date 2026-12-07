@@ -1,0 +1,10 @@
+#lang tally
+
+// The warnings exported twice.
+
+account card: credit
+category Groceries
+report monthly: spending by category per month
+
+export warnings to "out/a.csv"
+export warnings to "out/b.csv"

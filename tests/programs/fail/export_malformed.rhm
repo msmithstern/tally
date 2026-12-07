@@ -1,0 +1,9 @@
+#lang tally
+
+// An export without a file name.
+
+account card: credit
+category Groceries
+report monthly: spending by category per month
+
+export ledger

@@ -1,0 +1,4 @@
+../../../data/synthetic/venmo_nov.csv:10: unlinked inflow: 12.00 from JORDAN KIM on 2026-11-27
+export_ledger.rhm:43:2: uncategorized outflow: 30.00 to LUNCH SPOT on 2026-12-02
+export_ledger.rhm:45:2: uncategorized outflow: 15.00 to JOE'S "BEST" DELI on 2026-12-02
+export_ledger.rhm:29:9: spending in category `Shopping` is negative in 2026-12: -24.99 (refunds exceed purchases)

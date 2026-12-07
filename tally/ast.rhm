@@ -11,7 +11,7 @@ export:
   Decl AccountDecl PersonDecl CategoryDecl
   AccountRef LoadDecl KeyLine TxnsDecl FormatDecl FieldSpec RuleDecl DedupDecl
   SplitDecl ShareDecl SettleDecl ReportDecl PeriodDecl calendar_periods
-  LimitDecl limit_subjects
+  LimitDecl limit_subjects ExportDecl
   account_kinds builtin_categories format_fields
 
 // Declarations of names. Accounts, people and categories share one
@@ -114,3 +114,8 @@ class LimitDecl(subject :: String, at :: Syntax, subject_at :: Syntax, op :: Str
 
 // Totals a limit may name besides categories. Reserved names.
 def limit_subjects = ["Spending", "Income", "Net"]
+
+// `export ledger to "<file>"`, `export report <name> to "<file>"` or
+// `export warnings to "<file>"`. `what`: "ledger", "report", "warnings".
+class ExportDecl(what :: String, at :: Syntax, report :: maybe(String), report_at :: maybe(Syntax),
+                 path :: String, path_at :: Syntax)

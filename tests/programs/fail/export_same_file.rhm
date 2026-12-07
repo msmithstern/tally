@@ -1,0 +1,10 @@
+#lang tally
+
+// Two exports to one file.
+
+account card: credit
+category Groceries
+report monthly: spending by category per month
+
+export ledger to "out/data.csv"
+export report monthly to "out/data.csv"

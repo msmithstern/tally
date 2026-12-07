@@ -16,13 +16,44 @@
 ;; `name` is how the file is shown in error messages ("name:line: ...").
 ;; Malformed quoting raises a Tally data error.
 
-(require racket/treelist racket/port "errors.rkt")
+(require racket/treelist racket/port racket/file racket/string "errors.rkt")
 
 ;;   (data_file dir rel)  ->  the path `rel` names, relative to the
 ;;                           program's directory `dir`, or #f if there is
 ;;                           no such file
 
-(provide csv_read_file csv_read_string data_file)
+(provide csv_read_file csv_read_string data_file
+         csv_field csv_write_file output_file)
+
+;; Where an export goes: relative to the program's directory, or, when
+;; the test-only variable TALLY_TEST_OUT is set, relative to that
+;; directory (so the test suite writes nothing into the repository).
+(define (output_file dir rel)
+  (define test-out (getenv "TALLY_TEST_OUT"))
+  (define base
+    (cond
+      [(and test-out (not (string=? test-out ""))) (string->path test-out)]
+      [(path? dir) dir]
+      [else (current-directory)]))
+  (if (relative-path? rel) (build-path base rel) (string->path rel)))
+
+;; One CSV field, RFC 4180: quoted (with quotes doubled) only if it holds
+;; a comma, a quote, CR or LF.
+(define (csv_field s)
+  (if (regexp-match? #rx"[,\"\r\n]" s)
+      (string-append "\"" (regexp-replace* #rx"\"" s "\"\"") "\"")
+      s))
+
+;; Writes rows (each a list of strings; treelists are accepted) to path,
+;; UTF-8, LF line endings, creating directories as needed. Overwrites.
+(define (csv_write_file path rows)
+  (define-values (parent _n _d) (split-path path))
+  (when (path? parent) (make-directory* parent))
+  (call-with-output-file path #:exists 'truncate/replace
+    (lambda (out)
+      (for ([row rows])
+        (write-string (string-join (for/list ([f row]) (csv_field f)) ",") out)
+        (write-string "\n" out)))))
 
 (define (data_file dir rel)
   (define p (if (and (path? dir) (relative-path? rel)) (build-path dir rel) (string->path rel)))

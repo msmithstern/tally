@@ -1,0 +1,10 @@
+#lang tally
+
+// The ledger exported twice.
+
+account card: credit
+category Groceries
+report monthly: spending by category per month
+
+export ledger to "out/a.csv"
+export ledger to "out/b.csv"

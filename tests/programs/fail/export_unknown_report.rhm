@@ -1,0 +1,9 @@
+#lang tally
+
+// Exporting a report that is not declared.
+
+account card: credit
+category Groceries
+report monthly: spending by category per month
+
+export report weekly to "out/weekly.csv"

@@ -252,6 +252,24 @@ fun check_reports(forms :: List, names :: Map):
       when seen.contains(a.name)
       | static_error("`" +& a.name +& "` is listed twice", a.at)
       seen.add(a.name)
+  // Exports: a declared report; one export per file; ledger and warnings
+  // at most once each.
+  for values(files :: Map = {}, once :: Map = {}):
+    each e :: ExportDecl: forms.filter(~keep: fun (f): f is_a ExportDecl)
+    let known = reports.find(fun (r): r.name == e.report)
+    when e.what == "report" && !known
+    | static_error("`" +& e.report +& "` is not a declared report", e.report_at)
+    match files.get(e.path, #false)
+    | prev :: ExportDecl:
+        static_error("\"" +& e.path +& "\" is already the target of the export at line "
+                       +& line_of(prev.at),
+                     e.path_at)
+    | ~else: #void
+    match once.get(e.what, #false)
+    | prev :: ExportDecl when e.what != "report":
+        static_error("`export " +& e.what +& "` is already declared at line " +& line_of(prev.at), e.at)
+    | ~else: #void
+    values(files ++ { e.path: e }, once ++ { e.what: e })
   #void
 
 fun check_program(forms :: List):

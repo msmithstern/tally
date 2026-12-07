@@ -89,14 +89,18 @@ fun pad_left(s :: String, n :: Int) :: String:
 // by date, then account, then the order it was loaded in, with its raw
 // and effective amounts and its status: category, Transfer,
 // `settles <split>.<Person>`, or "-" if no rule matched.
+// Ledger order: by date, then account, then load order.
+fun ledger_order(txns :: List) :: List:
+  (for List (i: 0..txns.length()): i).sort(fun (i, j):
+                                             let a :: Transaction = txns[i]
+                                             let b :: Transaction = txns[j]
+                                             cond
+                                             | a.date != b.date: a.date < b.date
+                                             | a.account != b.account: a.account < b.account
+                                             | ~else: i < j)
+
 fun print_ledger(txns :: List, effective :: Map, status :: Map):
-  let sorted = (for List (i: 0..txns.length()): i).sort(fun (i, j):
-                                                         let a :: Transaction = txns[i]
-                                                         let b :: Transaction = txns[j]
-                                                         cond
-                                                         | a.date != b.date: a.date < b.date
-                                                         | a.account != b.account: a.account < b.account
-                                                         | ~else: i < j)
+  let sorted = ledger_order(txns)
   let width = for values(w = 0) (t: txns): math.max(w, t.account.length())
   let shown = for Map ((i, st): status): values(i, st || "-")
   let st_width = for values(w = 0) ((_, st): shown): math.max(w, st.length())
@@ -109,6 +113,16 @@ fun print_ledger(txns :: List, effective :: Map, status :: Map):
               +& "  " +& pad_left(format_cents(effective[i]), 9)
               +& "  " +& pad_right(shown[i], st_width) +& "  " +& one_line(t.merchant)
               +& (if t.memo == "" | "" | " | " +& one_line(t.memo)))
+
+// The exported ledger: one row per transaction, in ledger order, with
+// original merchant and memo text and the account name (account numbers
+// are never stored).
+fun ledger_rows(txns :: List, effective :: Map, status :: Map) :: List:
+  [["date", "account", "merchant", "memo", "id", "amount", "effective", "status"]]
+    ++ (for List (i: ledger_order(txns)):
+          let t :: Transaction = txns[i]
+          [day_to_iso(t.date), t.account, t.merchant, t.memo, t.id || "",
+           format_cents(t.amount), format_cents(effective[i]), status[i] || "uncategorized"])
 
 fun run_program(body, dir):
   let forms = parse_program(body)
@@ -172,3 +186,9 @@ fun run_program(body, dir):
                   forms.filter(~keep: fun (f): f is_a AccountDecl),
                   category_decls,
                   forms.filter(~keep: fun (f): f is_a LimitDecl))
+    // Exports last: a run that fails writes no files.
+    for (e :: ExportDecl: forms.filter(~keep: fun (f): f is_a ExportDecl)):
+      match e.what
+      | "ledger":
+          csv_write_file(output_file(dir, e.path), ledger_rows(txns, result.effective, status))
+      | ~else: #void

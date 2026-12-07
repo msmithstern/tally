@@ -1,0 +1,1 @@
+export_warnings_twice.rhm:10:0: `export warnings` is already declared at line 9

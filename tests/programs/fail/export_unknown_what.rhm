@@ -1,0 +1,9 @@
+#lang tally
+
+// Exporting something that is not the ledger, a report or the warnings.
+
+account card: credit
+category Groceries
+report monthly: spending by category per month
+
+export totals to "out/totals.csv"

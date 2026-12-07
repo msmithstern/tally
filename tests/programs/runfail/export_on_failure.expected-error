@@ -1,0 +1,1 @@
+export_on_failure.rhm:10:9: income category `Pay` is negative in 2026-12: -300.00 (its outflows exceed its inflows); check for miscategorized transactions

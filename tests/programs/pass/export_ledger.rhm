@@ -1,0 +1,113 @@
+#lang tally
+
+// Stage 9: the ledger export, over the stage 6 data plus inline rows:
+// an overpaid split (Alex pays 12.00 on a 10.00 share of LUNCH SPOT:
+// effective -2.00 on the settled row), a merchant with a quote, a memo
+// with a newline (both quoted in the CSV), and Chase's
+// `SQ *JOE'S PIZZA, INC` (a comma). The exported ledger is compared with
+// export_ledger.files/ledger.csv; merchant and memo keep their original
+// text; no account numbers.
+//
+// From split_settle.rhm: the dinner split over the November data (transfers_refunds.rhm
+// plus a split). AL FORNO charged 100.00 to the Chase card on 11/25; Sam
+// and Alex each owe 40.00. Sam paid back by Venmo (settled by its ID),
+// Alex in two instalments (settled by memo). The charge's effective
+// amount is 20.00, so Dining drops by 80.00; the reimbursements are not
+// categorized and not counted. Jordan Kim's gas money is the one inflow
+// left unlinked.
+
+account chase_card: credit
+account checking: checking
+account savings: savings
+account venmo_wallet: checking
+
+person Sam
+person Alex
+
+category Groceries
+category Dining
+category Shopping
+category Bills
+category Rent
+category Travel
+category Pay: income
+
+load "../../../data/synthetic/chase_nov.csv" using chase into chase_card
+load "../../../data/synthetic/chase_dec.csv" using chase into chase_card
+load "../../../data/synthetic/cap1_nov.csv" using capital_one:
+  "4821" into checking
+  "7350" into savings
+load "../../../data/synthetic/venmo_nov.csv" using venmo into venmo_wallet
+
+transactions extra_card into chase_card:
+  txn(date: "2026-12-02", merchant: "LUNCH SPOT", amount: 30.00)
+transactions extra_checking into checking:
+  txn(date: "2026-12-02", merchant: "Joe's \"Best\" Deli", amount: 15.00, memo: "first line\nsecond line")
+transactions extra_venmo into venmo_wallet:
+  txn(date: "2026-12-03", merchant: "Alex Kim", amount: -12.00, memo: "lunch", id: "0099")
+
+dedup chase_card by [date, merchant, amount]
+
+rule groceries:
+  when: account == chase_card && (merchant starts_with "TRADER JOE" || merchant starts_with "WHOLEFDS")
+  then: Groceries
+
+rule dining:
+  when: account == chase_card && (merchant == "AL FORNO" || merchant starts_with "SQ *" || merchant starts_with "CAFÉ" || merchant starts_with "BLUE BOTTLE" || merchant starts_with "STARBUCKS")
+  then: Dining
+
+rule shopping:
+  when: account == chase_card && merchant starts_with "AMAZON" && !(amount >= 0.00 && amount < 5.00)
+  then: Shopping
+
+rule bills:
+  when: account == checking && merchant starts_with "WITHDRAWAL FROM NATIONAL GRID"
+  then: Bills
+
+rule rent:
+  when: account == checking && merchant starts_with "WITHDRAWAL FROM PVD PROPERTY MGMT"
+  then: Rent
+
+rule travel:
+  when: account == chase_card && merchant starts_with "UBER *"
+  then: Travel
+
+rule pay:
+  when: (account == checking && merchant starts_with "DEPOSIT FROM ACME CORP PAYROLL") || (account == savings && merchant starts_with "MONTHLY INTEREST PAID")
+  then: Pay
+
+rule venmo_spending:
+  when: account == venmo_wallet && amount > 0.00
+  then: Shopping
+
+transfer card_payment:
+  when: account == checking && merchant starts_with "WITHDRAWAL FROM CHASE CREDIT CRD"
+
+transfer venmo_from_card:
+  when: account == chase_card && merchant starts_with "VENMO *"
+
+transfer venmo_from_checking:
+  when: account == checking && merchant starts_with "WITHDRAWAL FROM VENMO PAYMENT"
+
+transfer venmo_cashout:
+  when: account == checking && merchant starts_with "DEPOSIT FROM VENMO CASHOUT"
+
+transfer savings_moves:
+  when: (account == checking && merchant starts_with "WITHDRAWAL TO SAVINGS") || (account == savings && merchant starts_with "DEPOSIT FROM CHECKING")
+
+split dinner:
+  charge: account == chase_card && date == "2026-11-25" && merchant == "AL FORNO"
+  share Sam: 40.00
+  share Alex: 40.00
+
+settle dinner.Sam: id == "0412398750918273641"
+settle dinner.Alex: account == venmo_wallet && memo == "dinner pt 1"
+settle dinner.Alex: account == venmo_wallet && memo == "dinner pt 2"
+
+split lunch:
+  charge: account == chase_card && merchant == "LUNCH SPOT"
+  share Alex: 10.00
+
+settle lunch.Alex overpaid: id == "0099"
+
+export ledger to "out/ledger.csv"
