@@ -306,6 +306,8 @@ Stage 6 tests: a settled reimbursement that a rule also matches (warning, counte
 - Columns: kind, period or date, subject, amount, limit amount (if any), partial (yes/no), message.
 
 ### Ledger export (decided 2026-12-06, stage 9)
+- Stage 9 decisions (2026-12-07): `export ledger to "<file>"` (must-have, built first), `export report <name> to "<file>"` and `export warnings to "<file>"` (extras, cut first). Paths relative to the program's directory; directories created; files overwritten; written after the Totals line and only if the run had no error (a failed run writes no files). CSV: RFC 4180 quoting (fields with a comma, quote or newline), UTF-8, LF line endings, amounts as plain decimals in the sign convention, ISO dates. Ledger columns: date, account, merchant, memo, id, amount, effective, status (`uncategorized` for none); rows in the printed ledger's order; merchant and memo in their original text. Static errors: unknown report name; one target file for two exports; ledger or warnings exported twice; malformed export.
+- Test hook `TALLY_TEST_OUT` (test-only, like `TALLY_Z3` and the fake z3s): when set, export paths are resolved against that directory instead of the program's, so `make test` writes nothing into the repo. The harness compares each file in `tests/programs/pass/X.files/` with the exported file of the same name, and runs the account-number leak check on exported files.
 - One row per transaction: date, account, merchant, memo, id, raw amount, effective amount, status.
 - Status: the category, `Transfer`, `settles <split>.<person>`, or `uncategorized`.
 - A settled reimbursement's effective amount is -excess (0 if none; see Overpayments) (it counts only through its charge), Transfer and income rows keep effective = raw (decided 2026-12-06). The sum of effective amounts over spending rows (spending categories + uncategorized outflows) = total spending; readers filter by status.
@@ -339,7 +341,7 @@ Implemented in stage 3:
 - Static: overlapping rules (Z3, any two rules, with an example transaction); Z3 not found; undeclared/non-category `then:`; `then: Transfer`; missing/repeated/unknown rule clauses; `then:` on a transfer; duplicate rule names; conditions with unknown fields, wrong operators, wrong literal types, more than 2 decimals, invalid dates, undeclared or non-account names, unknown account kinds, leftover or missing terms.
 - Warning (compile time): Z3 could not rule out an overlap.
 - Dynamic: a transaction matching two rules (only possible after that warning).
-- Test hooks: `tests/programs/X.env` sets environment variables for one program; `tests/fixtures/fake-z3-unknown` is a z3 that always answers unknown.
+- Test hooks: `tests/programs/X.env` sets environment variables for one program; `TALLY_TEST_OUT` redirects exports (stage 9); `tests/fixtures/fake-z3-unknown` is a z3 that always answers unknown.
 
 Implemented in stage 4: static dedup errors (see Dedup).
 
@@ -407,12 +409,12 @@ Error messages use domain terms and point to the source location, e.g. "rules `g
 A small model of the core: transactions (amounts as `Int` cents), predicates and their evaluation, categorization, splits/settles and effective amount, and (optionally) dedup. Show the user the theorem statements (and the model definitions they depend on) BEFORE writing proofs.
 Required theorems:
 1. If no two categorization rules overlap (for distinct rules r1, r2 and every transaction t, not both match t), every transaction gets at most one category.
-2. If, for every share, the settles on it sum to <= the share, and the shares sum to <= the charge, then 0 <= effective amount <= charge. (Decided: several settles per share are allowed, so the hypothesis is the per-share total.)
+2. (Updated 2026-12-07 to cover `overpaid`.) Model each settle's APPLIED amount: settles on a share are applied in order, each capped at what remains of its share (an unmarked settle larger than what remains is rejected, a marked one is capped). Hypotheses are on applied amounts: for every share, the applied amounts on it sum to <= the share, and the shares sum to <= the charge. Conclusion: 0 <= effective amount <= charge, where effective = charge - sum of applied amounts. (Several settles per share allowed.) Show the user the theorem statements and the definitions they depend on BEFORE writing proofs.
 Optional:
 3. Dedup: originally "idempotent", but with per-file counts that is false (see Dedup). Restate before proving (e.g. the kept count per key equals the max per-file count), or drop it.
 Points to settle when stating them:
 - (1) is about the semantic no-overlap property. The link to the Z3 check (encoding faithful, Z3 sound) is not proved in Lean; say so in DEVIATIONS/README. Transfer rules count as rules.
-- (2) needs settles and shares to be non-negative magnitudes (reimbursements are inflows; compared by absolute value per the sign convention).
+- (2) needs settles and shares to be non-negative magnitudes (reimbursements are inflows; compared by absolute value per the sign convention). The capping (applied = min(paid, remaining)) is part of the model, so the per-share hypothesis can be proved from the capping rather than assumed, if time allows.
 - Timebox: if a proof is not done in ~3 hours total, stop and report which theorems are proved, which are `sorry`, and why.
 
 ## Open (pending TA answer)
