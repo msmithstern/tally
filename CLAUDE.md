@@ -286,7 +286,7 @@ Stage 6 tests: a settled reimbursement that a rule also matches (warning, counte
 ### Ledger export (decided 2026-12-06, stage 9)
 - One row per transaction: date, account, merchant, memo, id, raw amount, effective amount, status.
 - Status: the category, `Transfer`, `settles <split>.<person>`, or `uncategorized`.
-- A settled reimbursement's effective amount is 0 (it counts only through its charge), so the effective column sums to real spending (see the note on transfers and income below).
+- A settled reimbursement's effective amount is 0 (it counts only through its charge), so the effective column sums to real spending. Open (conflict): Transfer and income rows keep nonzero effective amounts, so the column sums to spending only over spending-category and uncategorized rows; decide at stage 9 whether their effective amount is 0 or the reader filters by status.
 - Never export account numbers (they are never stored).
 
 ### Per-account report (decided 2026-12-06, stage 7; export in stage 9)
@@ -297,6 +297,7 @@ Stage 6 tests: a settled reimbursement that a rule also matches (warning, counte
   - Spent: Charged - Reimbursed (= the sum of effective amounts of the account's non-transfer, non-income transactions).
   - Money back: income-category inflows on this account (e.g. statement credits categorized as `Rewards: income`).
 - Uncategorized outflows count in Charged; the report says how many there are.
+- Open (conflicts, decide at stage 7): (1) the spending line and per-category aggregates leave uncategorized rows out, but Charged counts uncategorized outflows, so Spent summed over accounts can differ from total spending; (2) uncategorized inflows (unlinked) are in neither Charged nor Money back; (3) `per paycheck` depends on paycheck windows, which may be cut.
 
 ## When checks run
 Static checks run at COMPILE TIME, like Liquid Shplait: overlap (Z3), dedup keys, split shares. All declarations in the module are collected first (via the language's `#%module-begin`), then checked during expansion, so `raco make` fails and errors point to source locations. Dynamic checks run when the program runs.
