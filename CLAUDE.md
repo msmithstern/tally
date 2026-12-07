@@ -271,6 +271,10 @@ Stage 6 tests: a settled reimbursement that a rule also matches (warning, counte
 ### Limits (custom, per-program properties)
 - e.g. `limit Dining <= 300.00 per month`, checked dynamically against data.
 
+### Savings balance and unlinked inflows (decided 2026-12-06, implement in stage 8)
+- Negative savings balance: savings accounts only. Optional opening balance on the account declaration, default 0. Proposed syntax (to confirm at stage 8): `account savings: savings opening 1000.00`. Balance = opening - sum(amounts) (inflows are negative, so they raise it). Run-time error if the balance goes below 0 on any date; the message names the account, the date and the balance, and says to check for missing data or declare an opening balance.
+- Unlinked inflow warning: an inflow (negative amount) that is not settled, not a Transfer, and not categorized (a spending category makes it a refund, an income category makes it income). Message example: "unlinked inflow: 40.00 from ALEX on 2026-11-06". This replaces "unlinked reimbursements" and covers the proposal's "unmatched transactions" warning.
+
 ## When checks run
 Static checks run at COMPILE TIME, like Liquid Shplait: overlap (Z3), dedup keys, split shares. All declarations in the module are collected first (via the language's `#%module-begin`), then checked during expansion, so `raco make` fails and errors point to source locations. Dynamic checks run when the program runs.
 - Timebox for getting compile-time checking working: ~2 hours. If it is not working by then, stop and tell the user before falling back to checks at program start.
@@ -306,12 +310,12 @@ Dynamic errors:
 - Reimbursements settled against a share add up to more than the share
 - One reimbursement settled against two shares
 - Limit violated
-- Negative savings balance (indicates bad or missing data)
+- Negative savings balance (indicates bad or missing data; see "Savings balance and unlinked inflows")
 
 Warnings:
 - Negative category spending in a period (e.g. refund in a later month)
 - Uncategorized transactions
-- Unlinked reimbursements
+- Unlinked inflows (see "Savings balance and unlinked inflows")
 
 Error messages use domain terms and point to the source location, e.g. "rules `groceries` and `shopping` both match merchant \"TRADER JOE'S\"".
 - TODO (low priority, before stage 10 (demos)): suppress Racket's stack trace ("context...:") after Tally errors, so errors show only the domain message.
@@ -348,9 +352,7 @@ Points to settle when stating them:
 
 Decide at the named stage (ask the user, don't invent):
 - Stage 8: what "negative limits" means (the approved proposal promises "spending limits or negative limits").
-- Stage 8: negative savings balance (the proposal promises it). Option: declare an opening balance per savings account and check the running balance from transactions, rather than relying on capital_one's Balance column (not in the record). Otherwise cut it and log the cut in DEVIATIONS.md.
 - Stage 7: income. A user category for paychecks (e.g. `Income`) holds negative amounts, so it is subtracted from spending totals (stage 5's spending line shows -4366.41 for `tests/programs/pass/rules.rhm`) and would trip the "negative category spending" warning every period. Options: a built-in `Income` category (like Transfer) excluded from spending; or leave income uncategorized.
-- Stage 8: define "unlinked reimbursement" so the warning doesn't fire on every refund and paycheck.
 - Sunday, DEVIATIONS.md and the video's Human Factors chapter: the no-overlap rule forces wordy rules. In practice every rule names its account, uses `starts_with` rather than `contains`, and sometimes adds `!` exclusions (see the CLAUDE.md example's dining rule), or Z3 finds a contrived overlap (e.g. a Venmo friend named "WHOLEFDS").
 - Sunday, DEVIATIONS.md: the Lean caveat (proves the no-overlap property, not that the Z3 encoding is faithful); Z3 is required to build; every cut feature; any change to limits.
 
