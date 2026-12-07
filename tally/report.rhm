@@ -1,0 +1,252 @@
+#lang rhombus
+
+// Periods, aggregates and reports (stage 7).
+//
+// Every transaction is one kind of row, using effective amounts
+// (split.rhm):
+//   spending      a spending category, or an uncategorized outflow
+//                 (`Uncategorized`); refunds are negative spending
+//   income        an income category, in positive dollars
+//   settled       a settled reimbursement: counts only through its charge;
+//                 an overpayment's excess (its effective amount is
+//                 -excess) is income in the built-in `Overpaid` bucket
+//   transfer      counts nowhere
+//   unlinked      an uncategorized inflow: counted, not totalled
+// A row counts in the period of its own date. A split charge's effective
+// amount already includes its paybacks, so a later payback reduces the
+// charge's period.
+//
+// Per account (`report <name>: accounts [...]`), transfers excluded:
+//   Charged     raw spending rows (purchases minus refunds)
+//   Reimbursed  what settles applied to charges on this account (in the
+//               charge's period, wherever the payment arrived)
+//   Spent       Charged - Reimbursed (= effective spending on the account)
+//   Money back  income rows on this account, plus overpayment excess
+//               received on it
+
+import:
+  "ast.rhm" open
+  "txn.rhm" open
+  "values.rkt" open
+
+export:
+  print_reports
+  cut_for
+  period_keys
+  Rows
+
+// --------------------------------------------------------------- periods
+
+// A way to cut time into periods: `key(day)` is the period a day is in,
+// `label(key)` its name, `next(key)` the period after it.
+class Cut(key :: Function, label :: Function, next :: Function)
+
+fun pad2(n :: Int) :: String:
+  (if n < 10 | "0" | "") +& n
+
+fun cut_for(per :: maybe(String), periods :: List, first :: Int, last :: Int) :: Cut:
+  match per
+  | #false:
+      Cut(fun (d): 0, fun (k): day_to_iso(first) +& " to " +& day_to_iso(last), fun (k): k + 1)
+  | "month":
+      Cut(fun (d):
+            let iso = day_to_iso(d)
+            String.to_int(iso.substring(0, 4)) * 12 + String.to_int(iso.substring(5, 7)) - 1,
+          fun (k): (k div 12) +& "-" +& pad2(k mod 12 + 1),
+          fun (k): k + 1)
+  | "year":
+      Cut(fun (d): String.to_int(day_to_iso(d).substring(0, 4)),
+          fun (k): to_string(k),
+          fun (k): k + 1)
+  | "week":
+      // Day 0 (1970-01-01) is a Thursday; weeks start on Monday.
+      Cut(fun (d): d - ((d + 3) mod 7), day_to_iso, fun (k): k + 7)
+  | name :: String:
+      let p :: PeriodDecl = periods.find(fun (p): p.name == name)
+      let len = 7 * p.weeks
+      Cut(fun (d): d - ((d - p.anchor) mod len), day_to_iso, fun (k): k + len)
+
+// Every period from the one holding `first` to the one holding `last`.
+fun period_keys(c :: Cut, first :: Int, last :: Int) :: List:
+  let end = c.key(last)
+  recur loop (k = c.key(first), acc :: List = []):
+    if k > end | acc | loop(c.next(k), acc.add(k))
+
+// ------------------------------------------------------------------ rows
+
+// One counted row. `kind`: "spending", "income", "settled", "transfer",
+// "unlinked". `bucket`: category (or "Uncategorized"/"Overpaid") for
+// spending and income rows. `value`: effective cents for spending,
+// positive dollars-in for income (for settled rows, the excess).
+// `applied`: for settled rows, what was applied to the charge (positive),
+// with the charge's account and date.
+class Flow(i :: Int, kind :: String, bucket :: maybe(String), value :: Int,
+           applied :: Int, charge_account :: maybe(String), charge_date :: maybe(Int))
+
+// Everything the reports need from the run.
+class Rows(txns :: List, effective :: Map, cats :: Map, settled :: Map,
+           charge_index :: Map, income :: Set, spending_categories :: List)
+
+fun classify(r :: Rows) :: List:
+  for List (t :: Transaction: r.txns, i: 0..):
+    let eff :: Int = r.effective[i]
+    match r.settled.get(i, #false)
+    | st :: SettleDecl:
+        let ci = r.charge_index[st.split]
+        let c :: Transaction = r.txns[ci]
+        // What was applied is Reimbursed on the charge's account only if
+        // the charge is a spending row (an outflow in an income category
+        // is not Charged either).
+        let spending_charge = !(r.cats[ci] && r.income.contains(r.cats[ci]))
+        if spending_charge
+        | Flow(i, "settled", "Overpaid", - eff, - t.amount + eff, c.account, c.date)
+        | Flow(i, "settled", "Overpaid", - eff, 0, #false, #false)
+    | ~else:
+        match r.cats[i]
+        | "Transfer": Flow(i, "transfer", #false, 0, 0, #false, #false)
+        | #false:
+            if t.amount < 0
+            | Flow(i, "unlinked", #false, 0, 0, #false, #false)
+            | Flow(i, "spending", "Uncategorized", eff, 0, #false, #false)
+        | c :: String:
+            if r.income.contains(c)
+            | Flow(i, "income", c, - eff, 0, #false, #false)
+            | Flow(i, "spending", c, eff, 0, #false, #false)
+
+fun add(m :: Map, k, v :: Int) :: Map:
+  m ++ { k: m.get(k, 0) + v }
+
+// ------------------------------------------------------------- printing
+
+fun count(n :: Int, one :: String, many :: String) :: String:
+  n +& " " +& (if n == 1 | one | many)
+
+// A table: the first `left` columns left-aligned, the rest right-aligned.
+fun print_table(header :: List, rows :: List, left :: Int):
+  let widths = for List (h: header, j: 0..):
+    for values(w = h.length()) (row: rows): math.max(w, row[j].length())
+  fun line(cells :: List) :: String:
+    String.join(for List (c: cells, w: widths, j: 0..):
+                  let gap = String.make(w - c.length(), Char" ")
+                  if j < left | c ++ gap | gap ++ c,
+                "  ")
+  println(line(header))
+  for (row: rows): println(line(row))
+
+fun report_title(rep :: ReportDecl) :: String:
+  "Report " +& rep.name +& ": "
+    +& (if rep.kind == "category"
+        | "spending by category"
+        | "accounts [" +& String.join(for List (a: rep.accounts): a.name, ", ") +& "]")
+    +& (if rep.per | " per " +& rep.per | " (whole range)")
+
+fun category_report(rep :: ReportDecl, rows :: List, r :: Rows, c :: Cut, keys :: List):
+  // period key -> bucket -> cents
+  let table :: Map:
+    for values(m :: Map = {}) (row :: Flow: rows):
+      let t :: Transaction = r.txns[row.i]
+      let k = c.key(t.date)
+      match row.kind
+      | "spending": m ++ { k: add(m.get(k, {}), row.bucket, row.value) }
+      | "income": m ++ { k: add(m.get(k, {}), "Income", row.value) }
+      | "settled": m ++ { k: add(m.get(k, {}), "Income", row.value) }
+      | ~else: m
+  let cols = r.spending_categories ++ ["Uncategorized"]
+  let body:
+    for List (k: keys):
+      let cells = table.get(k, {})
+      let spending = for values(s = 0) (col: cols): s + cells.get(col, 0)
+      let income = cells.get("Income", 0)
+      [c.label(k)]
+        ++ (for List (col: cols): format_cents(cells.get(col, 0)))
+        ++ [format_cents(spending), format_cents(income), format_cents(income - spending)]
+  println(report_title(rep))
+  print_table(["period"] ++ cols ++ ["Spending", "Income", "Net"], body, 1)
+
+// Per account and period: Charged, Reimbursed, Money back (cents), and
+// counts of uncategorized outflows and unlinked inflows.
+fun account_table(rows :: List, r :: Rows, c :: Cut) :: Map:
+  for values(m :: Map = {}) (row :: Flow: rows):
+    let t :: Transaction = r.txns[row.i]
+    fun bump(m :: Map, acct :: String, day :: Int, field :: String, v :: Int) :: Map:
+      let k = [acct, c.key(day)]
+      m ++ { k: add(m.get(k, {}), field, v) }
+    match row.kind
+    | "spending":
+        let m2 = bump(m, t.account, t.date, "Charged", t.amount)
+        if row.bucket == "Uncategorized" | bump(m2, t.account, t.date, "uncategorized", 1) | m2
+    | "income": bump(m, t.account, t.date, "Money back", row.value)
+    | "settled":
+        let m2 = bump(m, t.account, t.date, "Money back", row.value)
+        if row.charge_account
+        | bump(m2, row.charge_account, row.charge_date, "Reimbursed", row.applied)
+        | m2
+    | "unlinked": bump(m, t.account, t.date, "unlinked", 1)
+    | ~else: m
+
+fun accounts_report(rep :: ReportDecl, rows :: List, r :: Rows, c :: Cut, keys :: List):
+  let table = account_table(rows, r, c)
+  let body:
+    for List (k: keys):
+      each a: rep.accounts
+      let cells = table.get([a.name, k], {})
+      let charged = cells.get("Charged", 0)
+      let reimbursed = cells.get("Reimbursed", 0)
+      [c.label(k), a.name, format_cents(charged), format_cents(reimbursed),
+       format_cents(charged - reimbursed), format_cents(cells.get("Money back", 0)),
+       to_string(cells.get("uncategorized", 0)), to_string(cells.get("unlinked", 0))]
+  println(report_title(rep))
+  print_table(["period", "account", "Charged", "Reimbursed", "Spent", "Money back",
+               "Uncategorized outflows", "Unlinked inflows"],
+              body, 2)
+
+fun summary(totals :: Map, buckets :: List) :: String:
+  let total = for values(s = 0) (b: buckets): s + totals[b]
+  format_cents(total)
+    +& (if buckets.length() == 0
+        | ""
+        | " (" +& String.join(for List (b: buckets): b +& " " +& format_cents(totals[b]), ", ") +& ")")
+
+// The reports, in program order, then the Totals line. Checks the
+// invariant: Spent summed over every account = total spending = the sum
+// of effective amounts over spending rows.
+fun print_reports(r :: Rows, reports :: List, periods :: List, accounts :: List):
+  let rows = classify(r)
+  when r.txns.length() > 0
+  | let days = for List (t: r.txns): t.date
+    let first = for values(m = days[0]) (d: days): math.min(m, d)
+    let last = for values(m = days[0]) (d: days): math.max(m, d)
+    for (rep :: ReportDecl: reports):
+      let c = cut_for(rep.per, periods, first, last)
+      let keys = period_keys(c, first, last)
+      if rep.kind == "category"
+      | category_report(rep, rows, r, c, keys)
+      | accounts_report(rep, rows, r, c, keys)
+  let (spending, income, unlinked):
+    for values(s :: Map = {}, inc :: Map = {}, n = 0) (row :: Flow: rows):
+      match row.kind
+      | "spending": values(add(s, row.bucket, row.value), inc, n)
+      | "income": values(s, add(inc, row.bucket, row.value), n)
+      | "settled":
+          values(s, (if row.value != 0 | add(inc, "Overpaid", row.value) | inc), n)
+      | "unlinked": values(s, inc, n + 1)
+      | ~else: values(s, inc, n)
+  let total_spending = for values(n = 0) ((_, v): spending): n + v
+  let total_income = for values(n = 0) ((_, v): income): n + v
+  // The invariant, by the per-account route (raw charges minus what
+  // settles applied).
+  let whole = cut_for(#false, periods, 0, 0)
+  let per_account = account_table(rows, r, whole)
+  let spent = for values(n = 0) ((_, cells): per_account):
+    n + cells.get("Charged", 0) - cells.get("Reimbursed", 0)
+  unless spent == total_spending
+  | error("internal error: per-account Spent (" +& format_cents(spent)
+            +& ") differs from total spending (" +& format_cents(total_spending) +& ")")
+  let spending_buckets = spending.keys().sort().filter(~skip: fun (b): b == "Uncategorized")
+                           ++ (if spending.has_key("Uncategorized") | ["Uncategorized"] | [])
+  let income_buckets = income.keys().sort().filter(~skip: fun (b): b == "Overpaid")
+                         ++ (if income.has_key("Overpaid") | ["Overpaid"] | [])
+  println("Total: Income " +& summary(income, income_buckets)
+            +& ", Spending " +& summary(spending, spending_buckets)
+            +& ", Net " +& format_cents(total_income - total_spending)
+            +& "; " +& count(unlinked, "unlinked inflow", "unlinked inflows") +& " not counted")

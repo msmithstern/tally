@@ -40,10 +40,7 @@ checks) with `raco make program.rhm`.
   one export are kept.
 - Stage 5: transfers and refunds. Money moving between your own
   accounts is `Transfer` and never counts as spending; refunds are
-  negative and reduce their category. Running a program ends with a
-  spending line (a stand-in until per-period reports exist): spending
-  per category (uncategorized outflows as `Uncategorized`), income, and
-  how many inflows nothing accounts for.
+  negative and reduce their category.
 - Income categories: `category Pay: income`. Their transactions
   (paychecks, interest, statement credits) are not spending; the
   spending line shows their total separately, in positive dollars.
@@ -53,6 +50,14 @@ checks) with `raco make program.rhm`.
   amount: a split charge drops by what has been paid back, and the
   reimbursement itself counts 0 (status `settles dinner.Sam`). After the
   ledger, each split's summary and what each person still owes.
+- Stage 7: reports. `report monthly: spending by category per month`
+  prints a table of spending per category, Spending, Income and Net per
+  period; `report cards: accounts [chase_card, checking] per month`
+  prints Charged, Reimbursed, Spent and Money back per account. Periods:
+  `week` (Monday start), `month`, `year`, or a declared
+  `period paycheck: every 2 weeks from "2026-11-06"`; without `per`, a
+  report covers the whole date range. Every run ends with a Totals line.
+  An overpayment's excess is income (`Overpaid`).
 
 ## Splits
 ```

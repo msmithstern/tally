@@ -4,8 +4,11 @@
 // what is applied at the 40.00 that remains, so the charge's effective
 // amount is 60.00 (never below what the shares leave). The settled row's
 // effective amount is minus the excess (-1.51): raw (-41.51) = applied
-// (-40.00) + effective (-1.51). The excess is shown in the summary and is
-// not spending.
+// (-40.00) + effective (-1.51). The excess is shown in the summary, is
+// not spending, and is income (`Overpaid`): in the category report's
+// Income and Net, the Totals line, and Money back on the account that
+// received it (venmo). The payment arrives in December: the 40.00
+// reduces the November charge, the 1.51 excess is December income.
 
 account card: credit
 account venmo: checking
@@ -15,7 +18,7 @@ category Dining
 transactions card_rows into card:
   txn(date: "2026-11-25", merchant: "AL FORNO", amount: 100.00)
 transactions venmo_rows into venmo:
-  txn(date: "2026-11-26", merchant: "Sam Lee", amount: -41.51, id: "0412398750918273641")
+  txn(date: "2026-12-01", merchant: "Sam Lee", amount: -41.51, id: "0412398750918273641")
 
 rule dining:
   when: account == card && merchant == "AL FORNO"
@@ -26,3 +29,6 @@ split dinner:
   share Sam: 40.00
 
 settle dinner.Sam overpaid: id == "0412398750918273641"
+
+report monthly: spending by category per month
+report by_account: accounts [card, venmo] per month

@@ -26,7 +26,7 @@ export:
 
 // Every form the language has (so far), for error messages.
 def form_names = ["account", "person", "category", "load", "transactions", "format",
-                  "rule", "transfer", "dedup", "split", "settle"]
+                  "rule", "transfer", "dedup", "split", "settle", "report", "period"]
 
 fun name_of(id :: Syntax) :: String:
   to_string(id.unwrap())
@@ -91,6 +91,23 @@ fun parse_form(g :: Syntax):
       | static_error("expected `overpaid` or `:` after `" +& name_of(sp) +& "." +& name_of(person) +& "`",
                      mark)
       SettleDecl(name_of(sp), sp, name_of(person), person, parse_pred(p), head_of(p), #true)
+  | 'report $(name :: Identifier): $(body :: Group)':
+      parse_report(name, body)
+  | 'period $(name :: Identifier): every $(n :: Term) $(unit :: Identifier) from $(d :: Term)':
+      unless name_of(unit) == "weeks" || name_of(unit) == "week"
+      | static_error("expected `weeks`, as in `every 2 weeks from \"2026-11-06\"`", unit)
+      let weeks:
+        match n
+        | '$(k :: Int)' when k.unwrap() > 0: k.unwrap()
+        | ~else: static_error("the number of weeks must be a whole number of at least 1", n)
+      let anchor:
+        match d
+        | '$(s :: String)':
+            match parse_date(s.unwrap(), "YYYY-MM-DD")
+            | day :: Int: day
+            | problem: static_error(problem, s)
+        | ~else: static_error("expected a date such as \"2026-11-06\"", d)
+      PeriodDecl(name_of(name), name, weeks, anchor)
   | ~else:
       malformed(g)
 
@@ -279,6 +296,34 @@ fun share_literal(v :: Syntax) :: Int:
   | '- $(n :: Number)': - cents(n)
   | ~else: static_error("a share must be an amount such as 40.00", head_of(v))
 
+// ---------------------------------------------------------- reports
+
+fun parse_report(name :: Syntax, body :: Syntax) :: ReportDecl:
+  fun per_of(rest :: Syntax) :: values(maybe(String), maybe(Syntax)):
+    match rest
+    | '': values(#false, #false)
+    | 'per $(p :: Identifier)': values(name_of(p), p)
+    | ~else: static_error("expected `per <period>` (week, month, year or a declared period)",
+                          head_of(rest))
+  match body
+  | 'spending by category $(rest :: Sequence)':
+      let (per, per_at) = per_of(rest)
+      ReportDecl(name_of(name), name, "category", [], per, per_at)
+  | 'accounts [$(a :: Group), ...] $(rest :: Sequence)':
+      let (per, per_at) = per_of(rest)
+      let accts:
+        for List (g: [a, ...]):
+          match g
+          | '$(i :: Identifier)': AccountRef(name_of(i), i)
+          | ~else: static_error("expected an account name", head_of(g))
+      when accts.length() == 0
+      | static_error("list at least one account, as in `accounts [checking]`", name)
+      ReportDecl(name_of(name), name, "accounts", accts, per, per_at)
+  | ~else:
+      static_error("expected `spending by category` or `accounts [<account>, ...]`, "
+                     +& "optionally followed by `per <period>`",
+                   head_of(body))
+
 // ----------------------------------------------------------- dedup
 
 fun parse_dedup(kw :: Syntax, acct :: Syntax, groups :: List) :: DedupDecl:
@@ -315,6 +360,8 @@ fun usage(form :: String) :: String:
   | "transfer": "`transfer <name>:` followed by `when: <condition>`"
   | "dedup": "`dedup <account> by [<field>, ...]`"
   | "split": "`split <name>:` followed by `charge: <condition>` and `share <Person>: <amount>` lines"
+  | "report": "`report <name>: spending by category` or `report <name>: accounts [<account>, ...]`, optionally followed by `per <period>`"
+  | "period": "`period <name>: every <N> weeks from \"YYYY-MM-DD\"`"
   | "settle": "`settle <split>.<Person>: <condition>` or `settle <split>.<Person> overpaid: <condition>`"
 
 fun malformed(g :: Syntax):

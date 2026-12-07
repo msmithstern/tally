@@ -1,0 +1,9 @@
+#lang tally
+
+// A period named like a built-in one.
+
+account card: credit
+person Sam
+category Groceries
+
+period month: every 4 weeks from "2026-11-06"

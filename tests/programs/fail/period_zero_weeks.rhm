@@ -1,0 +1,9 @@
+#lang tally
+
+// A window of 0 weeks.
+
+account card: credit
+person Sam
+category Groceries
+
+period paycheck: every 0 weeks from "2026-11-06"

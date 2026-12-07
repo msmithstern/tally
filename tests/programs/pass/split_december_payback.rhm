@@ -1,9 +1,9 @@
 #lang tally
 
 // A December payback for a November charge: the reduction belongs to the
-// charge, so the November row's effective amount drops (stage 7's
-// per-month report will show it in November). The December row counts
-// only through the charge.
+// charge, so the November row's effective amount drops, and the monthly
+// report shows the reduction in November (December has no spending).
+// The December row counts only through the charge.
 
 account card: credit
 account venmo: checking
@@ -24,3 +24,5 @@ split noodles:
   share Alex: 24.00
 
 settle noodles.Alex: account == venmo && memo == "noodles"
+
+report monthly: spending by category per month

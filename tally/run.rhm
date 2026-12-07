@@ -16,6 +16,7 @@ import:
   "pred.rhm" open
   "dedup.rhm" open
   "split.rhm" open
+  "report.rhm" open
 
 export:
   run_program
@@ -109,37 +110,6 @@ fun print_ledger(txns :: List, effective :: Map, status :: Map):
               +& "  " +& pad_right(shown[i], st_width) +& "  " +& one_line(t.merchant)
               +& (if t.memo == "" | "" | " | " +& one_line(t.memo)))
 
-// A stand-in until stage 7's aggregates, using effective amounts.
-// Spending: every transaction in a spending category (refunds, being
-// negative, reduce it), plus uncategorized outflows as `Uncategorized`.
-// Income: the income categories, in positive dollars. Transfers and
-// settled reimbursements count in neither; uncategorized inflows
-// (unlinked) are counted, not totalled.
-fun print_spending(txns :: List, effective :: Map, status :: Map, settled :: Map, income :: Set):
-  let (totals, unlinked):
-    for values(totals :: Map = {}, n = 0) (t: txns, i: 0..):
-      let amount = effective[i]
-      cond
-      | settled.has_key(i): values(totals, n)
-      | ~else:
-          match status[i]
-          | #false:
-              if t.amount > 0
-              | values(totals ++ { "Uncategorized": totals.get("Uncategorized", 0) + amount }, n)
-              | values(totals, n + 1)
-          | "Transfer": values(totals, n)
-          | c: values(totals ++ { c: totals.get(c, 0) + amount }, n)
-  fun summary(cats :: List, sign :: Int) :: String:
-    let total = for values(s = 0) (c: cats): s + sign * totals[c]
-    let parts = for List (c: cats): c +& " " +& format_cents(sign * totals[c])
-    format_cents(total) +& (if parts.length() == 0 | "" | " (" +& String.join(parts, ", ") +& ")")
-  let named = totals.keys().sort().filter(~skip: fun (c): c == "Uncategorized")
-  let spending = named.filter(~skip: fun (c): income.contains(c))
-                   ++ (if totals.has_key("Uncategorized") | ["Uncategorized"] | [])
-  println("Spending (excluding transfers and income): " +& summary(spending, 1)
-            +& "; Income: " +& summary(named.filter(~keep: fun (c): income.contains(c)), -1)
-            +& "; " +& count(unlinked, "unlinked inflow", "unlinked inflows") +& " not counted")
-
 fun run_program(body, dir):
   let forms = parse_program(body)
   let accounts = forms.filter(~keep: fun (d): d is_a AccountDecl).length()
@@ -186,4 +156,12 @@ fun run_program(body, dir):
     let income = for Set (f: forms):
       keep_when f is_a CategoryDecl && f.income
       f.name
-    print_spending(txns, result.effective, cats, settled, income)
+    let spending_categories = (for List (f: forms):
+                                 keep_when f is_a CategoryDecl && !f.income
+                                 f.name).sort()
+    let charge_index = for Map ((i, name): result.charges): values(name, i)
+    print_reports(Rows(txns, result.effective, cats, settled, charge_index, income,
+                       spending_categories),
+                  forms.filter(~keep: fun (f): f is_a ReportDecl),
+                  forms.filter(~keep: fun (f): f is_a PeriodDecl),
+                  forms.filter(~keep: fun (f): f is_a AccountDecl))

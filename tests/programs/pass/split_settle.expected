@@ -34,4 +34,4 @@ Ledger: 31 transactions (date, account, amount, effective amount, status, mercha
 2026-12-04  chase_card        61.03      61.03  Groceries            TRADER JOE'S #552
 Split dinner: AL FORNO on 2026-11-25, 100.00, effective 20.00; Sam owes 0.00 of 40.00; Alex owes 0.00 of 40.00
 Owed to you: Alex 0.00, Sam 0.00
-Spending (excluding transfers and income): 1912.98 (Bills 64.30, Dining 64.30, Groceries 153.98, Rent 1500.00, Shopping 113.00, Travel 17.40); Income: 4801.23 (Pay 4801.23); 1 unlinked inflow not counted
+Total: Income 4801.23 (Pay 4801.23), Spending 1912.98 (Bills 64.30, Dining 64.30, Groceries 153.98, Rent 1500.00, Shopping 113.00, Travel 17.40), Net 2888.25; 1 unlinked inflow not counted

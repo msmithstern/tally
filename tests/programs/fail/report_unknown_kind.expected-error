@@ -1,0 +1,1 @@
+report_unknown_kind.rhm:9:10: expected `spending by category` or `accounts [<account>, ...]`, optionally followed by `per <period>`

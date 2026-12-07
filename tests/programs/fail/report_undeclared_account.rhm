@@ -1,0 +1,9 @@
+#lang tally
+
+// An account that is not declared.
+
+account card: credit
+person Sam
+category Groceries
+
+report r: accounts [card, savings]

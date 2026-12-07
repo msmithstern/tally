@@ -1,7 +1,17 @@
 Tally program: 2 accounts, 1 person, 1 category
 Ledger: 2 transactions (date, account, amount, effective amount, status, merchant | memo)
 2026-11-25  card      100.00      60.00  Dining              AL FORNO
-2026-11-26  venmo     -41.51      -1.51  settles dinner.Sam  Sam Lee
+2026-12-01  venmo     -41.51      -1.51  settles dinner.Sam  Sam Lee
 Split dinner: AL FORNO on 2026-11-25, 100.00, effective 60.00; Sam owes 0.00 of 40.00 (overpaid by 1.51)
 Owed to you: Sam 0.00
-Spending (excluding transfers and income): 60.00 (Dining 60.00); Income: 0.00; 0 unlinked inflows not counted
+Report monthly: spending by category per month
+period   Dining  Uncategorized  Spending  Income     Net
+2026-11   60.00           0.00     60.00    0.00  -60.00
+2026-12    0.00           0.00      0.00    1.51    1.51
+Report by_account: accounts [card, venmo] per month
+period   account  Charged  Reimbursed  Spent  Money back  Uncategorized outflows  Unlinked inflows
+2026-11  card      100.00       40.00  60.00        0.00                       0                 0
+2026-11  venmo       0.00        0.00   0.00        0.00                       0                 0
+2026-12  card        0.00        0.00   0.00        0.00                       0                 0
+2026-12  venmo       0.00        0.00   0.00        1.51                       0                 0
+Total: Income 1.51 (Overpaid 1.51), Spending 60.00 (Dining 60.00), Net -58.49; 0 unlinked inflows not counted

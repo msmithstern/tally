@@ -1,0 +1,9 @@
+#lang tally
+
+// A name that is a person, not an account.
+
+account card: credit
+person Sam
+category Groceries
+
+report r: accounts [Sam]

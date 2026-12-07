@@ -32,4 +32,4 @@ Ledger: 31 transactions (date, account, amount, effective amount, status, mercha
 2026-12-01  chase_card         5.95       5.95  Dining     STARBUCKS STORE 1234
 2026-12-03  chase_card       -24.99     -24.99  Shopping   AMAZON MKTPL*XY98ZW
 2026-12-04  chase_card        61.03      61.03  Groceries  TRADER JOE'S #552
-Spending (excluding transfers and income): 1992.98 (Bills 64.30, Dining 144.30, Groceries 153.98, Rent 1500.00, Shopping 113.00, Travel 17.40); Income: 4801.23 (Pay 4801.23); 4 unlinked inflows not counted
+Total: Income 4801.23 (Pay 4801.23), Spending 1992.98 (Bills 64.30, Dining 144.30, Groceries 153.98, Rent 1500.00, Shopping 113.00, Travel 17.40), Net 2808.25; 4 unlinked inflows not counted

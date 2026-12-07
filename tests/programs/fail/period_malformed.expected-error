@@ -1,0 +1,1 @@
+period_malformed.rhm:9:0: malformed period declaration; expected `period <name>: every <N> weeks from "YYYY-MM-DD"`

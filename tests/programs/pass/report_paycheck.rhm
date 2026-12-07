@@ -1,0 +1,34 @@
+#lang tally
+
+// Paycheck windows: fixed 2-week blocks anchored on Friday 2026-11-06,
+// extended backward and forward to cover every transaction. The anchor
+// is in the middle of the data, so the first window (2026-10-23) is
+// before it. Each window is labeled by its start date; the empty window
+// (2026-12-04) shows zeros. A paycheck that arrives a day early
+// (Thursday 2026-12-03, its window starts Friday 2026-12-04) lands in the
+// window before (2026-11-20): a known limitation, no overrides.
+
+account checking: checking
+category Groceries
+category Pay: income
+
+transactions rows into checking:
+  txn(date: "2026-10-25", merchant: "MARKET", amount: 15.00)
+  txn(date: "2026-11-05", merchant: "MARKET", amount: 25.00)
+  txn(date: "2026-11-06", merchant: "ACME PAYROLL", amount: -1000.00)
+  txn(date: "2026-11-10", merchant: "MARKET", amount: 35.00)
+  txn(date: "2026-12-03", merchant: "ACME PAYROLL", amount: -1000.00)
+  txn(date: "2026-12-20", merchant: "MARKET", amount: 45.00)
+
+rule groceries:
+  when: merchant == "MARKET"
+  then: Groceries
+
+rule pay:
+  when: merchant == "ACME PAYROLL"
+  then: Pay
+
+period paycheck: every 2 weeks from "2026-11-06"
+
+report by_paycheck: spending by category per paycheck
+report accounts_by_paycheck: accounts [checking] per paycheck

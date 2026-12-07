@@ -1,0 +1,23 @@
+Tally program: 1 account, 0 people, 2 categories
+Ledger: 6 transactions (date, account, amount, effective amount, status, merchant | memo)
+2026-10-25  checking      15.00      15.00  Groceries  MARKET
+2026-11-05  checking      25.00      25.00  Groceries  MARKET
+2026-11-06  checking   -1000.00   -1000.00  Pay        ACME PAYROLL
+2026-11-10  checking      35.00      35.00  Groceries  MARKET
+2026-12-03  checking   -1000.00   -1000.00  Pay        ACME PAYROLL
+2026-12-20  checking      45.00      45.00  Groceries  MARKET
+Report by_paycheck: spending by category per paycheck
+period      Groceries  Uncategorized  Spending   Income      Net
+2026-10-23      40.00           0.00     40.00     0.00   -40.00
+2026-11-06      35.00           0.00     35.00  1000.00   965.00
+2026-11-20       0.00           0.00      0.00  1000.00  1000.00
+2026-12-04       0.00           0.00      0.00     0.00     0.00
+2026-12-18      45.00           0.00     45.00     0.00   -45.00
+Report accounts_by_paycheck: accounts [checking] per paycheck
+period      account   Charged  Reimbursed  Spent  Money back  Uncategorized outflows  Unlinked inflows
+2026-10-23  checking    40.00        0.00  40.00        0.00                       0                 0
+2026-11-06  checking    35.00        0.00  35.00     1000.00                       0                 0
+2026-11-20  checking     0.00        0.00   0.00     1000.00                       0                 0
+2026-12-04  checking     0.00        0.00   0.00        0.00                       0                 0
+2026-12-18  checking    45.00        0.00  45.00        0.00                       0                 0
+Total: Income 2000.00 (Pay 2000.00), Spending 120.00 (Groceries 120.00), Net 1880.00; 0 unlinked inflows not counted

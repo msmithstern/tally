@@ -4,4 +4,4 @@ Ledger: 4 transactions (date, account, amount, effective amount, status, merchan
 2026-11-05  checking     -40.00     -40.00  -  Cash from Sam | dinner
 2026-11-06  checking      -3.50      -3.50  -  Refund
 2026-11-06  checking       0.10       0.10  -  café | fields in any order
-Spending (excluding transfers and income): 12.10 (Uncategorized 12.10); Income: 0.00; 2 unlinked inflows not counted
+Total: Income 0.00, Spending 12.10 (Uncategorized 12.10), Net -12.10; 2 unlinked inflows not counted

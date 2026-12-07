@@ -1,0 +1,9 @@
+#lang tally
+
+// Something other than `per <period>` after the report kind.
+
+account card: credit
+person Sam
+category Groceries
+
+report r: spending by category every month

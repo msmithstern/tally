@@ -1,0 +1,9 @@
+#lang tally
+
+// An accounts report with an empty list.
+
+account card: credit
+person Sam
+category Groceries
+
+report r: accounts []

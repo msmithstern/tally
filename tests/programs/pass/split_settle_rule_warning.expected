@@ -5,4 +5,4 @@ Ledger: 3 transactions (date, account, amount, effective amount, status, merchan
 2026-11-27  venmo     -50.00     -50.00  Gifts               Grandma | birthday
 Split dinner: AL FORNO on 2026-11-25, 60.00, effective 30.00; Sam owes 0.00 of 30.00
 Owed to you: Sam 0.00
-Spending (excluding transfers and income): 30.00 (Dining 30.00); Income: 50.00 (Gifts 50.00); 0 unlinked inflows not counted
+Total: Income 50.00 (Gifts 50.00), Spending 30.00 (Dining 30.00), Net 20.00; 0 unlinked inflows not counted

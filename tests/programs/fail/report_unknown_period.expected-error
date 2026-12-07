@@ -1,0 +1,1 @@
+report_unknown_period.rhm:9:35: unknown period `paycheck`; use week, month, year or declare it with `period paycheck: every 2 weeks from "YYYY-MM-DD"`

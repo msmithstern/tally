@@ -1,0 +1,9 @@
+#lang tally
+
+// A period without `every <N> weeks from <date>`.
+
+account card: credit
+person Sam
+category Groceries
+
+period paycheck: deposits where merchant contains "PAYROLL"

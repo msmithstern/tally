@@ -202,6 +202,33 @@ fun check_splits(forms :: List, names :: Map):
                   st.pred, st.pred_at)
   #void
 
+// ---------------------------------------------------------- reports
+
+// Period names are unique and do not shadow week/month/year; reports have
+// unique names, a known `per`, and declared, distinct accounts.
+fun check_reports(forms :: List, names :: Map):
+  let periods = forms.filter(~keep: fun (f): f is_a PeriodDecl)
+  for (p: periods):
+    when calendar_periods.contains(p.name)
+    | static_error("`" +& p.name +& "` is a built-in period; choose another name", p.at)
+  check_unique(periods, "period")
+  let reports = forms.filter(~keep: fun (f): f is_a ReportDecl)
+  check_unique(reports, "report")
+  for (r: reports):
+    match r.per
+    | p :: String:
+        unless calendar_periods.contains(p) || (for any (d: periods): d.name == p)
+        | static_error("unknown period `" +& p +& "`; use week, month, year or declare it with `period "
+                         +& p +& ": every 2 weeks from \"YYYY-MM-DD\"`",
+                       r.per_at)
+    | ~else: #void
+    for values(seen :: List = []) (a: r.accounts):
+      check_account(a, names)
+      when seen.contains(a.name)
+      | static_error("`" +& a.name +& "` is listed twice", a.at)
+      seen.add(a.name)
+  #void
+
 fun check_program(forms :: List):
   let names = check_unique_names(forms)
   let format_decls = forms.filter(~keep: fun (f): f is_a FormatDecl)
@@ -225,6 +252,7 @@ fun check_program(forms :: List):
                      d.at)
     | ~else: seen ++ { d.account.name: d }
   check_splits(forms, names)
+  check_reports(forms, names)
   // Last, because it runs Z3: no two rules (category or transfer) overlap.
   let rules = forms.filter(~keep: fun (f): f is_a RuleDecl)
   check_unique(rules, "rule")

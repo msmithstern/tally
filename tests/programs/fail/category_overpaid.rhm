@@ -1,0 +1,9 @@
+#lang tally
+
+// `Overpaid` is a built-in category (overpayment excess).
+
+account card: credit
+person Sam
+category Groceries
+
+category Overpaid: income

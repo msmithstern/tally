@@ -1,0 +1,10 @@
+#lang tally
+
+// Two reports with one name.
+
+account card: credit
+person Sam
+category Groceries
+
+report r: spending by category
+report r: accounts [card]

@@ -1,0 +1,1 @@
+report_bad_per.rhm:9:31: expected `per <period>` (week, month, year or a declared period)

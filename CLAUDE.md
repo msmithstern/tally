@@ -345,7 +345,12 @@ Implemented in stage 6 (decided 2026-12-06): `split` / `settle` (`tally/split.rh
 - Interpretation: a settled transaction that a `transfer` rule matches is a warning (rule ignored), like any rule, per "Settled reimbursements"; only a transfer marked by the source itself is an error.
 - Warning (run time only): a rule (category or transfer) that also matches a settled transaction; the rule is ignored for it.
 - Ledger: every row has raw and effective amounts and a status (category, `Transfer`, `settles <split>.<Person>`, or `-`). After the ledger, one summary line per split ("Split dinner: AL FORNO on 2026-11-25, 100.00, effective 20.00; Sam owes 0.00 of 40.00; ...") and "Owed to you: <Person> <amount>, ...".
-- Spending line (stand-in until stage 7): `Spending (excluding transfers and income): X (Category ..., Uncategorized Y); Income: Z (...); N unlinked inflows not counted`, with effective amounts. Uncategorized outflows are the `Uncategorized` bucket; settled reimbursements count only through their charge.
+- Spending line (stage 6 stand-in; replaced in stage 7 by the Totals line).
+
+Implemented in stage 7 (decided 2026-12-07): reports and periods (`tally/report.rhm`; see "Periods and aggregates" for the decisions).
+- Static: report kind other than `spending by category` / `accounts [...]`; anything but `per <period>` after it; unknown period; duplicate report name; empty, repeated, undeclared or non-account names in an accounts list; period anchor not a valid date; weeks not a whole number >= 1; unit other than `weeks`; period named week/month/year; duplicate period name; malformed period; declaring `Overpaid`.
+- Output: ledger, split summaries, "Owed to you", reports in program order, `Total: Income X (...), Spending Y (...), Net Z; N unlinked inflows not counted`. The per-account invariant is asserted on every run.
+- Tests: report_monthly (category + accounts reports over the split data, every cell checked by hand; Spent over all accounts = 1912.98 = total spending), split_december_payback (November reduced), split_overpaid (Overpaid in December Income/Net, Money back on venmo, Totals), report_week_year, report_paycheck (anchor mid-data, empty window, early paycheck in the previous window), 16 fail tests, period unit tests (including dates before 1970).
 
 Static (compile-time) errors:
 - Overlapping rules (Z3)

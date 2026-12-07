@@ -1,0 +1,9 @@
+#lang tally
+
+// A report that is neither `spending by category` nor `accounts [...]`.
+
+account card: credit
+person Sam
+category Groceries
+
+report r: spending by merchant per month

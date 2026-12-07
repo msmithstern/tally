@@ -5,4 +5,4 @@ Ledger: 5 transactions (date, account, amount, effective amount, status, merchan
 2026-11-20  card         -25.00     -25.00  Rewards    STATEMENT CREDIT
 2026-11-21  card          12.50      12.50  Groceries  CORNER MARKET
 2026-11-22  card          -2.50      -2.50  Groceries  CORNER MARKET | refund
-Spending (excluding transfers and income): 40.00 (Groceries 40.00); Income: 2425.00 (Pay 2400.00, Rewards 25.00); 0 unlinked inflows not counted
+Total: Income 2425.00 (Pay 2400.00, Rewards 25.00), Spending 40.00 (Groceries 40.00), Net 2385.00; 0 unlinked inflows not counted

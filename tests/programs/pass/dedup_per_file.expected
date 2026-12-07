@@ -6,4 +6,4 @@ Ledger: 5 transactions (date, account, amount, effective amount, status, merchan
 2026-11-20  card       5.95       5.95  -  STARBUCKS STORE 1234
 2026-11-21  card      12.00      12.00  -  BOOKS ETC | gift
 2026-11-22  card       1.00       1.00  -  New Row
-Spending (excluding transfers and income): 30.85 (Uncategorized 30.85); Income: 0.00; 0 unlinked inflows not counted
+Total: Income 0.00, Spending 30.85 (Uncategorized 30.85), Net -30.85; 0 unlinked inflows not counted

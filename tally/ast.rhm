@@ -10,7 +10,7 @@ import:
 export:
   Decl AccountDecl PersonDecl CategoryDecl
   AccountRef LoadDecl KeyLine TxnsDecl FormatDecl FieldSpec RuleDecl DedupDecl
-  SplitDecl ShareDecl SettleDecl
+  SplitDecl ShareDecl SettleDecl ReportDecl PeriodDecl calendar_periods
   account_kinds builtin_categories format_fields
 
 // Declarations of names. Accounts, people and categories share one
@@ -33,7 +33,7 @@ class CategoryDecl(income :: Boolean):
 def account_kinds = ["credit", "checking", "savings"]
 
 // Categories that every program has. Users may not declare them.
-def builtin_categories = ["Transfer"]
+def builtin_categories = ["Transfer", "Overpaid"]
 
 // A use of an account name.
 class AccountRef(name :: String, at :: Syntax)
@@ -91,3 +91,16 @@ class ShareDecl(person :: String, at :: Syntax, amount :: Int)
 // (the payment may exceed what remains of the share; the excess is capped).
 class SettleDecl(split :: String, split_at :: Syntax, person :: String, person_at :: Syntax,
                  pred :: Pred, pred_at :: Syntax, overpaid :: Boolean)
+
+// `report <name>: spending by category [per <period>]` (kind "category")
+// or `report <name>: accounts [<account>, ...] [per <period>]` (kind
+// "accounts"). `per` is #false for the whole loaded range.
+class ReportDecl(name :: String, at :: Syntax, kind :: String, accounts :: List,
+                 per :: maybe(String), per_at :: maybe(Syntax))
+
+// `period <name>: every <N> weeks from "<YYYY-MM-DD>"`: N-week windows
+// anchored on that day (a day number).
+class PeriodDecl(name :: String, at :: Syntax, weeks :: Int, anchor :: Int)
+
+// Periods every program has.
+def calendar_periods = ["week", "month", "year"]

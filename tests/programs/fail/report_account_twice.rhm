@@ -1,0 +1,9 @@
+#lang tally
+
+// An account listed twice.
+
+account card: credit
+person Sam
+category Groceries
+
+report r: accounts [card, card]

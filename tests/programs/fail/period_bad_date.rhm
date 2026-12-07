@@ -1,0 +1,9 @@
+#lang tally
+
+// A paycheck anchor that is not a real date.
+
+account card: credit
+person Sam
+category Groceries
+
+period paycheck: every 2 weeks from "2026-02-30"

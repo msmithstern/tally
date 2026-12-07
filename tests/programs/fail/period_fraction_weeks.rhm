@@ -1,0 +1,9 @@
+#lang tally
+
+// A number of weeks that is not a whole number.
+
+account card: credit
+person Sam
+category Groceries
+
+period paycheck: every 1.5 weeks from "2026-11-06"

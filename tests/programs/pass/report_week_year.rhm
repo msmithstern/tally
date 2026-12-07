@@ -1,0 +1,24 @@
+#lang tally
+
+// Weeks start on Monday and are labeled by that Monday's date. Sunday
+// 2026-12-27 is in the week of 2026-12-21; Monday 2026-12-28 starts a
+// new week, which also holds 2027-01-01 (a year boundary inside a week).
+// The week of 2027-01-04 has no transactions and shows zeros. By year,
+// the same rows split at the year boundary.
+
+account card: credit
+category Groceries
+
+transactions rows into card:
+  txn(date: "2026-12-26", merchant: "MARKET", amount: 10.00)
+  txn(date: "2026-12-27", merchant: "MARKET", amount: 20.00)
+  txn(date: "2026-12-28", merchant: "MARKET", amount: 30.00)
+  txn(date: "2027-01-01", merchant: "MARKET", amount: 40.00)
+  txn(date: "2027-01-12", merchant: "MARKET", amount: 50.00)
+
+rule groceries:
+  when: merchant == "MARKET"
+  then: Groceries
+
+report weekly: spending by category per week
+report yearly: spending by category per year
