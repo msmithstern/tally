@@ -194,7 +194,6 @@ Account Number,Transaction Description,Transaction Date,Transaction Type,Transac
 - Amount is unsigned with inconsistent decimals ("100", "10.50"). Debit → positive, Credit → negative.
 - Account Number is the last 4 digits only. Map it to a user-declared account name at load time; never store, print or export it.
 - Rows appear newest-first: never rely on row order.
-- Balance enables the negative-savings-balance check.
 
 **Venmo**
 ```
@@ -226,7 +225,7 @@ Per-account dedup keys do not catch these; transfer classification must.
 ## Semantics
 
 ### Names
-Accounts, people and categories share one namespace (approved). `Transfer` and `Overpaid` are reserved (built-in categories).
+Accounts, people and categories share one namespace (approved). `Transfer` and `Overpaid` (built-in categories) and `Spending`, `Income`, `Net` (limit subjects, decided 2026-12-07) are reserved.
 
 ### Implementation notes (approved)
 - The program is parsed twice: at compile time (static checks, in `#%module-begin`) and again at run time from the embedded syntax (`quote-syntax`), so run-time errors can point at source locations too.
@@ -285,9 +284,14 @@ Stage 6 tests: a settled reimbursement that a rule also matches (warning, counte
 
 ### Limits (custom, per-program properties)
 - e.g. `limit Dining <= 300.00 per month`, checked dynamically against data.
+- Decided 2026-12-07 (stage 8). Principle: errors mean the data is wrong; warnings mean the budget is off.
+  - Form: `limit <thing> <= | >= <amount> [per <period>]`; without `per`, the whole range. "Negative limits" in the proposal = floors (`>=`) and Net. No limits on inflows.
+  - `<thing>`: a declared category (spending or income), or `Spending`, `Income`, `Net`. `Transfer` and `Overpaid` are rejected. Amounts are as the reports show them: Spending and spending categories are money out, positive; Income and income categories money in, positive; Net = Income - Spending. Category values use effective amounts.
+  - A negative amount is allowed only for Net (`limit Net >= -100.00`; Shrubbery reads `-100.00` as one negative literal); anywhere else a static error. More than 2 decimals: static error.
+  - A broken limit is a WARNING (stderr, like every warning), one per period: `limit Dining <= 300.00 per month: 2026-11 has 312.40, over by 12.40`; for `>=`, `short by`. Every period is checked; a period that starts before the first transaction or ends after the last is labeled partial, e.g. `(partial: data through 2026-12-06)`, `(partial: data from 2026-11-01)`. The Totals line ends with `; N limit warnings`.
 
 ### Savings balance and unlinked inflows (decided 2026-12-06, implement in stage 8)
-- Negative savings balance: savings accounts only. Optional opening balance on the account declaration, default 0. Proposed syntax (to confirm at stage 8): `account savings: savings opening 1000.00`. Balance = opening - sum(amounts) (inflows are negative, so they raise it). Run-time error if the balance goes below 0 on any date; the message names the account, the date and the balance, and says to check for missing data or declare an opening balance.
+- Negative savings balance: savings accounts only. Optional opening balance on the account declaration, default 0. Syntax (decided 2026-12-07): `account savings: savings opening 1000.00` (the preferred block form, `opening: 1000.00` on an indented line, does not parse in Shrubbery: "wrong indentation"). `opening` on a non-savings account, more than 2 decimals, or a negative opening balance is a static error (a savings account cannot start overdrawn). Balance = opening - sum(amounts) (inflows are negative, so they raise it). Run-time error if the balance goes below 0 on any date; the message names the account, the date and the balance, and says to check for missing data or declare an opening balance.
 - Unlinked inflow warning: an inflow (negative amount) that is not settled, not a Transfer, and not categorized (a spending category makes it a refund, an income category makes it income). Message example: "unlinked inflow: 40.00 from ALEX on 2026-11-06". This replaces "unlinked reimbursements" and covers the proposal's "unmatched transactions" warning.
 - Stage 8 tests: Jordan Kim's -12.00 "gas money" (venmo_nov.csv, 2026-11-27) produces the unlinked inflow warning. A negative-income period (an income category whose outflows exceed its inflows) is a runfail test.
 
@@ -296,6 +300,10 @@ Stage 6 tests: a settled reimbursement that a rule also matches (warning, counte
 - Income categories are excluded from spending. Until stage 7 the spending line shows the income total separately, in positive dollars.
 - Stage 7: per-period reports show Income (positive dollars), Spending, and Net = Income - Spending.
 - Stage 8: run-time error if an income category's total in a period is negative income (its outflows exceed its inflows). Income categories are exempt from the negative-category-spending warning.
+
+### Warnings export (decided 2026-12-07, stage 9 extra; cut after paycheck windows)
+- `export warnings to "out/warnings.csv"`: all warnings in one table (limits, uncategorized outflows, unlinked inflows, negative category spending, rules matching settled rows, Venmo rows).
+- Columns: kind, period or date, subject, amount, limit amount (if any), partial (yes/no), message.
 
 ### Ledger export (decided 2026-12-06, stage 9)
 - One row per transaction: date, account, merchant, memo, id, raw amount, effective amount, status.
@@ -307,6 +315,7 @@ Stage 6 tests: a settled reimbursement that a rule also matches (warning, counte
 - Proposed syntax (to confirm at stage 7): `report <name>: accounts [chase_card, checking]`, with optional `per month` / `per week` / `per year` / `per <period name>` (e.g. `per paycheck`) like other reports. Without `per`, it covers the whole loaded date range.
 - Per account, transfers excluded:
   - Charged: raw purchases minus refunds (inflows in a spending category). A fully refunded purchase nets to 0. Refunds are not linked to purchases.
+  - Reimbursed counts only settles on charges that are spending rows; a split charge in an income category is in neither Charged nor Reimbursed (decided 2026-12-07, keeps the invariant).
   - Reimbursed: settled reimbursements against charges on this account (attributed to the charge's account and period, wherever the reimbursement arrived, e.g. a Venmo payback for a Chase charge counts under chase_card).
   - Spent: Charged - Reimbursed (= the sum of effective amounts over the account's spending rows: spending categories + uncategorized outflows).
   - Money back: income-category inflows on this account (e.g. statement credits categorized as `Rewards: income`), plus overpayment excess received on this account (decided 2026-12-07).
@@ -363,13 +372,13 @@ Dynamic errors:
 - Settle predicate matches zero or multiple transactions
 - Reimbursements settled against a share add up to more than the share
 - One reimbursement settled against two shares
-- Limit violated
-- Negative income in a period for an income category (see "Income categories")
+- Negative income in a calendar month for an income category (see "Income categories"; fixed calendar months regardless of reports, decided 2026-12-07)
 - Negative savings balance (indicates bad or missing data; see "Savings balance and unlinked inflows")
 
 Warnings:
-- Negative category spending in a period (e.g. refund in a later month)
-- Uncategorized transactions
+- Negative category spending in a calendar month (e.g. refund in a later month): spending categories only; income categories and Overpaid exempt; fixed calendar months regardless of reports (decided 2026-12-07)
+- Uncategorized outflows: one warning per transaction (decided 2026-12-07); uncategorized inflows are unlinked inflows
+- Broken limits (see Limits)
 - Unlinked inflows (see "Savings balance and unlinked inflows")
 
 Error messages use domain terms and point to the source location, e.g. "rules `groceries` and `shopping` both match merchant \"TRADER JOE'S\"".
