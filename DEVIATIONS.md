@@ -62,7 +62,8 @@ what changed and why.
   settle is marked `overpaid` (`settle dinner.Sam overpaid: ...`). A
   marked overpayment counts only up to what remains of the share, so a
   charge's effective amount never drops below what the shares leave; the
-  excess is reported ("Sam overpaid by 1.51") and is never spending.
+  excess is reported ("Sam overpaid by 1.51"), is never spending, and
+  counts as income in a built-in `Overpaid` bucket.
 - **Transfers are a built-in category.** Card payments and other moves
   between the user's own accounts are classified by `transfer` rules,
   which take part in the overlap check with category rules. Rows a bank
@@ -85,7 +86,10 @@ what changed and why.
   category with large negative "spending".
 - Negative category spending in a period is a warning.
 - Spending limits are explicit, per-program properties.
-- Paycheck windows are event-defined (between matching deposits), not
-  calendar dates.
+- **Known limitation: paycheck windows are fixed.** `period paycheck:
+  every 2 weeks from "2026-11-06"` makes fixed two-week windows anchored
+  on a date, as the proposal describes. There are no overrides for
+  off-cycle paychecks: a paycheck that arrives early lands in the
+  previous window.
 - A Lean 4 model of the core, with proofs of rule exclusivity and
   effective-amount bounds (planned).

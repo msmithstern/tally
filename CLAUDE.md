@@ -2,7 +2,7 @@
 
 Tally is a DSL for personal budget policy. A Tally program states budget rules; bank transaction data (CSV) is its input. Raw data is never mutated; all results (categories, effective amounts, aggregates) are derived.
 
-Due: end of day Sunday, Dec 6, 2026. Prioritize a correct core over extras.
+Due: Wednesday, Dec 9, 2026, noon (updated 2026-12-07). Prioritize a correct core over extras.
 
 ## Working rules for the agent
 - Never run in auto mode. Propose a plan before each build stage and wait for approval.
@@ -110,7 +110,7 @@ split dinner:
 settle dinner.Sam: id == "4012345678901234567"
 settle dinner.Alex: account == checking && merchant == "Cash from Alex"
 
-period paycheck: deposits where merchant contains "PAYROLL"
+period paycheck: every 2 weeks from "2026-11-06"
 limit Dining <= 300.00 per month
 report monthly: spending by category per month
 export ledger to "out/ledger.csv"
@@ -226,7 +226,7 @@ Per-account dedup keys do not catch these; transfer classification must.
 ## Semantics
 
 ### Names
-Accounts, people and categories share one namespace (approved). `Transfer` is reserved.
+Accounts, people and categories share one namespace (approved). `Transfer` and `Overpaid` are reserved (built-in categories).
 
 ### Implementation notes (approved)
 - The program is parsed twice: at compile time (static checks, in `#%module-begin`) and again at run time from the embedded syntax (`quote-syntax`), so run-time errors can point at source locations too.
@@ -268,11 +268,19 @@ Stage 6 tests: a settled reimbursement that a rule also matches (warning, counte
 - Syntax: `settle <split>.<Person> overpaid: <condition>`. Any other word after `<split>.<Person>` is a static error.
 - A share's settles are applied in transaction date order (ties: load order), each reducing what remains of the share. An unmarked settle larger than what remains is a run-time error. A marked one applies only what remains; the rest is the excess. So a marked overpayment followed (by date) by an unmarked settle on a used-up share is still an error. A marked settle with no excess is fine (no warning).
 - The charge's effective amount never goes below charge - shares. A settled row's effective amount is minus its excess (0 if none), so raw = applied + effective on every settled row.
-- The split summary shows "Sam overpaid by 1.51". The excess is never spending; in the per-account report (stage 7) it counts as Money back on the account that received the payment.
+- The split summary shows "Sam overpaid by 1.51". The excess is never spending. It is income (decided 2026-12-07): it goes in the built-in income bucket `Overpaid` (reserved, like `Transfer`), in the period of the reimbursement that overpaid, and it is Money back on the account that received it, in that same period. In the ledger and export the settled row keeps effective amount -excess and status `settles <split>.<Person>`: that row is where the excess appears.
 
 ### Periods and aggregates
 - Calendar periods: week, month, year.
-- Paycheck windows: periods between deposits matching a rule (event-defined, not calendar-defined). Lower priority; may be cut.
+- Paycheck windows (decided 2026-12-07, replaces the event-defined design): `period <name>: every <N> weeks from "<YYYY-MM-DD>"`. Fixed N-week blocks anchored on that date, extended backward and forward to cover all transactions, each labeled by its start date; empty windows are shown, like weeks. No matching on deposits, no "before first paycheck" window, no run-time error for a missing paycheck, no overrides for off-cycle paychecks (known limitation, in DEVIATIONS.md: a paycheck that arrives early lands in the previous window). Static errors: invalid anchor date; N not a positive integer; a period name clashing with week/month/year; duplicate period names. Matches the approved proposal ("periods defined by specific dates within a calendar (month/paycheck)").
+- Stage 7 decisions (2026-12-07):
+  - Reports: `report <name>: spending by category [per week|month|year|<period>]` and `report <name>: accounts [<account>, ...] [per ...]`; no `per` = the whole loaded range. Layout: a table, periods as rows. Category report columns: each spending category (sorted), `Uncategorized`, then Spending, Income (positive dollars), Net = Income - Spending.
+  - Weeks start on Monday and are labeled by the Monday's date. Months `2026-11`, years `2026`. Every period from the first to the last transaction is shown, empty ones as zeros.
+  - A transaction counts in the period of its own date; a split charge carries its paybacks in its effective amount, so a later payback reduces the charge's period.
+  - Income = income-category rows (in positive dollars) + `Overpaid` (overpayment excess, in the overpaying reimbursement's period).
+  - The Totals line replaces the stage 5/6 spending line and always prints: `Total: Income X (...), Spending Y (...), Net Z; N unlinked inflows not counted`.
+  - Output order: program summary, dedup lines, ledger (always), split summaries, "Owed to you", reports in program order, Totals line.
+  - Invariant, asserted at run time (internal error if violated) and tested: Spent summed over all accounts = total spending = sum of effective amounts over spending rows.
 - Aggregates: spending per category per period, using effective amounts.
 
 ### Limits (custom, per-program properties)
@@ -292,7 +300,7 @@ Stage 6 tests: a settled reimbursement that a rule also matches (warning, counte
 ### Ledger export (decided 2026-12-06, stage 9)
 - One row per transaction: date, account, merchant, memo, id, raw amount, effective amount, status.
 - Status: the category, `Transfer`, `settles <split>.<person>`, or `uncategorized`.
-- A settled reimbursement's effective amount is 0 (it counts only through its charge), Transfer and income rows keep effective = raw (decided 2026-12-06). The sum of effective amounts over spending rows (spending categories + uncategorized outflows) = total spending; readers filter by status.
+- A settled reimbursement's effective amount is -excess (0 if none; see Overpayments) (it counts only through its charge), Transfer and income rows keep effective = raw (decided 2026-12-06). The sum of effective amounts over spending rows (spending categories + uncategorized outflows) = total spending; readers filter by status.
 - Never export account numbers (they are never stored).
 
 ### Per-account report (decided 2026-12-06, stage 7; export in stage 9)
@@ -300,13 +308,13 @@ Stage 6 tests: a settled reimbursement that a rule also matches (warning, counte
 - Per account, transfers excluded:
   - Charged: raw purchases minus refunds (inflows in a spending category). A fully refunded purchase nets to 0. Refunds are not linked to purchases.
   - Reimbursed: settled reimbursements against charges on this account (attributed to the charge's account and period, wherever the reimbursement arrived, e.g. a Venmo payback for a Chase charge counts under chase_card).
-  - Spent: Charged - Reimbursed (= the sum of effective amounts of the account's non-transfer, non-income transactions).
-  - Money back: income-category inflows on this account (e.g. statement credits categorized as `Rewards: income`).
+  - Spent: Charged - Reimbursed (= the sum of effective amounts over the account's spending rows: spending categories + uncategorized outflows).
+  - Money back: income-category inflows on this account (e.g. statement credits categorized as `Rewards: income`), plus overpayment excess received on this account (decided 2026-12-07).
 - Uncategorized outflows count in Charged; the report says how many there are.
 - Decided 2026-12-06:
   - Uncategorized outflows count in total spending as an `Uncategorized` bucket, on the spending line too (from stage 6). Invariant, with a test (stage 7): Spent summed over all accounts = total spending = sum of effective amounts over spending rows.
   - Unlinked inflows (uncategorized, unsettled, non-transfer inflows) are in neither Charged nor Money back. The report prints "N unlinked inflows not counted". They warn in stage 8.
-  - `per paycheck` exists only if paycheck windows ship. If they are cut, drop it and log the cut in DEVIATIONS.md.
+  - `per paycheck` stays (paycheck windows are calendar-defined, decided 2026-12-07).
 
 ## When checks run
 Static checks run at COMPILE TIME, like Liquid Shplait: overlap (Z3), dedup keys, split shares. All declarations in the module are collected first (via the language's `#%module-begin`), then checked during expansion, so `raco make` fails and errors point to source locations. Dynamic checks run when the program runs.
@@ -369,7 +377,7 @@ Error messages use domain terms and point to the source location, e.g. "rules `g
 4. Dedup
 5. Transfers and refunds
 6. Split / settle + checks + outstanding balances
-7. Periods and aggregates (paycheck windows last)
+7. Periods and aggregates (paycheck windows last, ~1 h timebox)
 8. Limits + warnings
 9. CSV export
 - Then: Lean 4 model of the core (see below): theorems 1–2 required, 3 optional. Timebox ~3 hours.
@@ -393,6 +401,7 @@ Points to settle when stating them:
 - Is synthetic data fine for the demo video?
 
 Decide at the named stage (ask the user, don't invent):
+- Stage 8 plan must ask the user: (1) what "negative limits" means; (2) to confirm the savings `opening` syntax.
 - Stage 8: what "negative limits" means (the approved proposal promises "spending limits or negative limits").
 - Sunday, DEVIATIONS.md and the video's Human Factors chapter: the no-overlap rule forces wordy rules. In practice every rule names its account, uses `starts_with` rather than `contains`, and sometimes adds `!` exclusions (see the CLAUDE.md example's dining rule), or Z3 finds a contrived overlap (e.g. a Venmo friend named "WHOLEFDS").
 - Sunday, DEVIATIONS.md: the Lean caveat (proves the no-overlap property, not that the Z3 encoding is faithful); Z3 is required to build; every cut feature; any change to limits.
@@ -409,7 +418,6 @@ Decide at the named stage (ask the user, don't invent):
 - Transfers added as a built-in category whose rules join the overlap check.
 - Negative category spending added as a warning (not in approved proposal).
 - Spending limits made explicit as custom per-program properties.
-- Periods: paycheck windows are event-defined (deposits), not calendar dates.
 - Added: a Lean 4 model of the core with proofs of rule exclusivity and effective-amount bounds (not in the proposal; the assignment suggests Lean).
 
 ## Deliverables
