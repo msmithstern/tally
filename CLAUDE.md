@@ -351,6 +351,7 @@ Decide at the named stage (ask the user, don't invent):
 - Stage 8: negative savings balance (the proposal promises it). Option: declare an opening balance per savings account and check the running balance from transactions, rather than relying on capital_one's Balance column (not in the record). Otherwise cut it and log the cut in DEVIATIONS.md.
 - Stage 7: income. A user category for paychecks (e.g. `Income`) holds negative amounts, so it is subtracted from spending totals (stage 5's spending line shows -4366.41 for `tests/programs/pass/rules.rhm`) and would trip the "negative category spending" warning every period. Options: a built-in `Income` category (like Transfer) excluded from spending; or leave income uncategorized.
 - Stage 8: define "unlinked reimbursement" so the warning doesn't fire on every refund and paycheck.
+- Sunday, DEVIATIONS.md and the video's Human Factors chapter: the no-overlap rule forces wordy rules. In practice every rule names its account, uses `starts_with` rather than `contains`, and sometimes adds `!` exclusions (see the CLAUDE.md example's dining rule), or Z3 finds a contrived overlap (e.g. a Venmo friend named "WHOLEFDS").
 - Sunday, DEVIATIONS.md: the Lean caveat (proves the no-overlap property, not that the Z3 encoding is faithful); Z3 is required to build; every cut feature; any change to limits.
 
 ## Known deviations to log in DEVIATIONS.md
