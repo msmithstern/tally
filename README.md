@@ -1,4 +1,6 @@
-# Tally
+<img width="321" height="132" alt="Screenshot 2026-12-06 at 11 27 12 PM" src="https://github.com/user-attachments/assets/8545048e-82c1-4e18-887c-3daafe604a4a" />
+
+
 
 A DSL for personal budget policy (CSCI 1730 final project). A Tally
 program states budget rules; bank transaction data (CSV) is its input.
