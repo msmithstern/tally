@@ -188,11 +188,15 @@ fun print_warnings(flows :: List, r :: Rows, categories :: List, limits :: List,
     let t :: Transaction = r.txns[f.i]
     match f.kind
     | "spending" when f.bucket == "Uncategorized":
-        warn(t.origin, "uncategorized outflow: " +& format_cents(t.amount) +& " to "
-                         +& t.merchant_key +& " on " +& day_to_iso(t.date))
+        warn_record(t.origin, "uncategorized outflow: " +& format_cents(t.amount) +& " to "
+                                +& t.merchant_key +& " on " +& day_to_iso(t.date),
+                    "uncategorized_outflow", day_to_iso(t.date), t.merchant,
+                    format_cents(t.amount), "", #false)
     | "unlinked":
-        warn(t.origin, "unlinked inflow: " +& format_cents(- t.amount) +& " from "
-                         +& t.merchant_key +& " on " +& day_to_iso(t.date))
+        warn_record(t.origin, "unlinked inflow: " +& format_cents(- t.amount) +& " from "
+                                +& t.merchant_key +& " on " +& day_to_iso(t.date),
+                    "unlinked_inflow", day_to_iso(t.date), t.merchant,
+                    format_cents(t.amount), "", #false)
     | ~else: #void
   // Negative spending in a spending category, per calendar month.
   let months = cut_for("month", [], first, last)
@@ -202,9 +206,10 @@ fun print_warnings(flows :: List, r :: Rows, categories :: List, limits :: List,
     keep_when !cat.income
     let v = by_month.get(k, {}).get(cat.name, 0)
     when v < 0
-    | warn(location_of(cat.at),
-           "spending in category `" +& cat.name +& "` is negative in " +& months.label(k) +& ": "
-             +& format_cents(v) +& " (refunds exceed purchases)")
+    | warn_record(location_of(cat.at),
+                  "spending in category `" +& cat.name +& "` is negative in " +& months.label(k) +& ": "
+                    +& format_cents(v) +& " (refunds exceed purchases)",
+                  "negative_spending", months.label(k), cat.name, format_cents(v), "", #false)
   // Limits, every period.
   for values(n = 0):
     each l :: LimitDecl: limits
@@ -234,8 +239,10 @@ fun print_warnings(flows :: List, r :: Rows, categories :: List, limits :: List,
           if l.op == "<="
           | "over by " +& format_cents(v - l.amount)
           | "short by " +& format_cents(l.amount - v)
-        warn(location_of(l.at),
-             text +& ": " +& c.label(k) +& " has " +& format_cents(v) +& ", " +& gap +& partial)
+        warn_record(location_of(l.at),
+                    text +& ": " +& c.label(k) +& " has " +& format_cents(v) +& ", " +& gap +& partial,
+                    "limit", c.label(k), l.subject, format_cents(v), format_cents(l.amount),
+                    partial != "")
         n + 1
 
 // ------------------------------------------------------------- printing
@@ -262,7 +269,9 @@ fun report_title(rep :: ReportDecl) :: String:
         | "accounts [" +& String.join(for List (a: rep.accounts): a.name, ", ") +& "]")
     +& (if rep.per | " per " +& rep.per | " (whole range)")
 
-fun category_report(rep :: ReportDecl, rows :: List, r :: Rows, c :: Cut, keys :: List):
+// A report's table: the header row, then one row per period (and
+// account), as strings, as printed and exported.
+fun category_report(rep :: ReportDecl, rows :: List, r :: Rows, c :: Cut, keys :: List) :: List:
   // period key -> bucket -> cents
   let table :: Map:
     for values(m :: Map = {}) (row :: Flow: rows):
@@ -282,8 +291,7 @@ fun category_report(rep :: ReportDecl, rows :: List, r :: Rows, c :: Cut, keys :
       [c.label(k)]
         ++ (for List (col: cols): format_cents(cells.get(col, 0)))
         ++ [format_cents(spending), format_cents(income), format_cents(income - spending)]
-  println(report_title(rep))
-  print_table(["period"] ++ cols ++ ["Spending", "Income", "Net"], body, 1)
+  [["period"] ++ cols ++ ["Spending", "Income", "Net"]] ++ body
 
 // Per account and period: Charged, Reimbursed, Money back (cents), and
 // counts of uncategorized outflows and unlinked inflows.
@@ -306,7 +314,7 @@ fun account_table(rows :: List, r :: Rows, c :: Cut) :: Map:
     | "unlinked": bump(m, t.account, t.date, "unlinked", 1)
     | ~else: m
 
-fun accounts_report(rep :: ReportDecl, rows :: List, r :: Rows, c :: Cut, keys :: List):
+fun accounts_report(rep :: ReportDecl, rows :: List, r :: Rows, c :: Cut, keys :: List) :: List:
   let table = account_table(rows, r, c)
   let body:
     for List (k: keys):
@@ -317,10 +325,9 @@ fun accounts_report(rep :: ReportDecl, rows :: List, r :: Rows, c :: Cut, keys :
       [c.label(k), a.name, format_cents(charged), format_cents(reimbursed),
        format_cents(charged - reimbursed), format_cents(cells.get("Money back", 0)),
        to_string(cells.get("uncategorized", 0)), to_string(cells.get("unlinked", 0))]
-  println(report_title(rep))
-  print_table(["period", "account", "Charged", "Reimbursed", "Spent", "Money back",
-               "Uncategorized outflows", "Unlinked inflows"],
-              body, 2)
+  [["period", "account", "Charged", "Reimbursed", "Spent", "Money back",
+    "Uncategorized outflows", "Unlinked inflows"]]
+    ++ body
 
 fun summary(totals :: Map, buckets :: List) :: String:
   let total = for values(s = 0) (b: buckets): s + totals[b]
@@ -340,14 +347,21 @@ fun print_reports(r :: Rows, reports :: List, periods :: List, accounts :: List,
     | 0
     | let (first, last) = first_last(r.txns)
       print_warnings(rows, r, categories, limits, periods, first, last)
-  when r.txns.length() > 0
-  | let (first, last) = first_last(r.txns)
-    for (rep :: ReportDecl: reports):
-      let c = cut_for(rep.per, periods, first, last)
-      let keys = period_keys(c, first, last)
-      if rep.kind == "category"
-      | category_report(rep, rows, r, c, keys)
-      | accounts_report(rep, rows, r, c, keys)
+  // Each report's table (header first), by report name, for export.
+  let tables :: Map:
+    if r.txns.length() == 0
+    | {}
+    | let (first, last) = first_last(r.txns)
+      for Map (rep :: ReportDecl: reports):
+        let c = cut_for(rep.per, periods, first, last)
+        let keys = period_keys(c, first, last)
+        let table:
+          if rep.kind == "category"
+          | category_report(rep, rows, r, c, keys)
+          | accounts_report(rep, rows, r, c, keys)
+        println(report_title(rep))
+        print_table(table[0], table.drop(1), if rep.kind == "category" | 1 | 2)
+        values(rep.name, table)
   let (spending, income, unlinked):
     for values(s :: Map = {}, inc :: Map = {}, n = 0) (row :: Flow: rows):
       match row.kind
@@ -377,3 +391,4 @@ fun print_reports(r :: Rows, reports :: List, periods :: List, accounts :: List,
             +& ", Net " +& format_cents(total_income - total_spending)
             +& "; " +& count(unlinked, "unlinked inflow", "unlinked inflows") +& " not counted"
             +& "; " +& count(limit_warnings, "limit warning", "limit warnings"))
+  tables

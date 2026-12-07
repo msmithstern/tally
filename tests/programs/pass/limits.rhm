@@ -107,3 +107,5 @@ limit Dining <= 50.00 per month
 limit Income >= 4000.00 per month
 limit Net >= -100.00 per month
 limit Spending <= 2500.00
+
+export warnings to "out/warnings.csv"

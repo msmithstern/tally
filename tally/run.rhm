@@ -154,10 +154,12 @@ fun run_program(body, dir):
     for ((i, st): settled):
       for (r :: RuleDecl: rules):
         when eval_pred(r.pred, txns[i], kind_of)
-        | warn(location_of(st.split_at),
-               (if r.transfer | "transfer rule `" | "rule `") +& r.name +& "` also matches "
-                 +& describe_txn(txns[i]) +& ", which `settle " +& st.split +& "." +& st.person
-                 +& "` settles; the rule is ignored for it")
+        | warn_record(location_of(st.split_at),
+                      (if r.transfer | "transfer rule `" | "rule `") +& r.name +& "` also matches "
+                        +& describe_txn(txns[i]) +& ", which `settle " +& st.split +& "." +& st.person
+                        +& "` settles; the rule is ignored for it",
+                      "settled_rule", day_to_iso(txns[i].date), r.name,
+                      format_cents(txns[i].amount), "", #false)
     let cats = for Map (t: txns, i: 0..):
       values(i, if settled.has_key(i) | #false | categorize(t, rules, kind_of))
     let result = apply_splits(txns, forms.filter(~keep: fun (f): f is_a SplitDecl),
@@ -180,15 +182,18 @@ fun run_program(body, dir):
                     spending_categories)
     let category_decls = forms.filter(~keep: fun (f): f is_a CategoryDecl)
     check_income(rows, category_decls)
-    print_reports(rows,
-                  forms.filter(~keep: fun (f): f is_a ReportDecl),
-                  forms.filter(~keep: fun (f): f is_a PeriodDecl),
-                  forms.filter(~keep: fun (f): f is_a AccountDecl),
-                  category_decls,
-                  forms.filter(~keep: fun (f): f is_a LimitDecl))
+    let tables = print_reports(rows,
+                               forms.filter(~keep: fun (f): f is_a ReportDecl),
+                               forms.filter(~keep: fun (f): f is_a PeriodDecl),
+                               forms.filter(~keep: fun (f): f is_a AccountDecl),
+                               category_decls,
+                               forms.filter(~keep: fun (f): f is_a LimitDecl))
     // Exports last: a run that fails writes no files.
     for (e :: ExportDecl: forms.filter(~keep: fun (f): f is_a ExportDecl)):
       match e.what
       | "ledger":
           csv_write_file(output_file(dir, e.path), ledger_rows(txns, result.effective, status))
-      | ~else: #void
+      | "report":
+          csv_write_file(output_file(dir, e.path), tables[e.report])
+      | "warnings":
+          csv_write_file(output_file(dir, e.path), recorded_warnings())

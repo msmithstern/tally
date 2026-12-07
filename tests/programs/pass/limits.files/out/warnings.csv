@@ -1,0 +1,7 @@
+kind,period_or_date,subject,amount,limit,partial,message
+unlinked_inflow,2026-11-27,Jordan Kim,-12.00,,no,unlinked inflow: 12.00 from JORDAN KIM on 2026-11-27
+negative_spending,2026-12,Shopping,-24.99,,no,spending in category `Shopping` is negative in 2026-12: -24.99 (refunds exceed purchases)
+limit,2026-11,Groceries,92.95,60.00,no,"limit Groceries <= 60.00 per month: 2026-11 has 92.95, over by 32.95"
+limit,2026-12,Groceries,61.03,60.00,yes,"limit Groceries <= 60.00 per month: 2026-12 has 61.03, over by 1.03 (partial: data through 2026-12-04)"
+limit,2026-11,Dining,58.35,50.00,no,"limit Dining <= 50.00 per month: 2026-11 has 58.35, over by 8.35"
+limit,2026-12,Income,0.00,4000.00,yes,"limit Income >= 4000.00 per month: 2026-12 has 0.00, short by 4000.00 (partial: data through 2026-12-04)"

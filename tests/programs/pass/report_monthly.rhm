@@ -97,3 +97,6 @@ settle dinner.Alex: account == venmo_wallet && memo == "dinner pt 2"
 report monthly: spending by category per month
 report by_account: accounts [chase_card, checking, savings, venmo_wallet] per month
 report all_accounts: accounts [chase_card, checking, savings, venmo_wallet]
+
+export report monthly to "out/monthly.csv"
+export report by_account to "out/by_account.csv"

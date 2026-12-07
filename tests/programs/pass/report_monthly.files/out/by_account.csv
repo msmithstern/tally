@@ -1,0 +1,9 @@
+period,account,Charged,Reimbursed,Spent,Money back,Uncategorized outflows,Unlinked inflows
+2026-11,chase_card,273.69,80.00,193.69,0.00,0,0
+2026-11,checking,1564.30,0.00,1564.30,4800.00,0,0
+2026-11,savings,0.00,0.00,0.00,1.23,0,0
+2026-11,venmo_wallet,113.00,0.00,113.00,0.00,0,1
+2026-12,chase_card,41.99,0.00,41.99,0.00,0,0
+2026-12,checking,0.00,0.00,0.00,0.00,0,0
+2026-12,savings,0.00,0.00,0.00,0.00,0,0
+2026-12,venmo_wallet,0.00,0.00,0.00,0.00,0,0

@@ -29,3 +29,5 @@ split dinner:
   share Sam: 30.00
 
 settle dinner.Sam: account == venmo && memo == "dinner"
+
+export warnings to "out/warnings.csv"

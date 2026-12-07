@@ -68,6 +68,14 @@ checks) with `raco make program.rhm`.
   data must be wrong: a savings account below 0 (declare a starting
   balance with `account savings: savings opening 1000.00`), and an
   income category that is negative in a month. Warnings go to stderr.
+- Stage 9: CSV export. `export ledger to "out/ledger.csv"` (one row per
+  transaction: date, account, merchant, memo, id, raw and effective
+  amount, status), `export report monthly to "out/monthly.csv"` (a
+  report's table) and `export warnings to "out/warnings.csv"` (every
+  run-time warning: kind, period or date, subject, amount, limit,
+  partial, message). Paths are relative to the program; files are written
+  only if the run succeeds. `TALLY_TEST_OUT` is a test-only hook that
+  redirects exports into a temporary directory.
 
 ## Splits
 ```

@@ -1,0 +1,4 @@
+kind,period_or_date,subject,amount,limit,partial,message
+venmo,2026-11-20,4150000000000000001,,,no,Venmo Payment 4150000000000000001 has status `Pending`; not counted
+venmo,2026-11-22,4150000000000000003,,,no,Venmo transaction 4150000000000000003 has unrecognized type `Charge`; not counted
+uncategorized_outflow,2026-11-21,Sam Lee,4.00,,no,uncategorized outflow: 4.00 to SAM LEE on 2026-11-21

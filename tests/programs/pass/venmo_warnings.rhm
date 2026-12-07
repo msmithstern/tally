@@ -6,3 +6,5 @@
 account venmo_wallet: checking
 
 load "../../fixtures/venmo_pending.csv" using venmo into venmo_wallet
+
+export warnings to "out/warnings.csv"

@@ -101,5 +101,7 @@ what changed and why.
   on a date, as the proposal describes. There are no overrides for
   off-cycle paychecks: a paycheck that arrives early lands in the
   previous window.
+- **CSV export of reports and warnings**, besides the ledger:
+  `export report <name> to "file"` and `export warnings to "file"`.
 - A Lean 4 model of the core, with proofs of rule exclusivity and
   effective-amount bounds (planned).

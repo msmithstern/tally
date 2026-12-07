@@ -94,6 +94,10 @@ class CapitalOne():
 class Venmo():
   implements Format
   override method read(src :: Source) :: List:
+    // The date part of a Datetime, for the warnings export.
+    fun venmo_date(text :: String) :: String:
+      let t = text.trim()
+      if t.length() >= 10 | t.substring(0, 10) | t
     let header:
       src.rows.find(fun (r :: Row): r.fields.contains("ID") && r.fields.contains("Datetime"))
         || src.fail(src.first_row(), "no Venmo header row (a row with columns ID and Datetime)")
@@ -110,12 +114,14 @@ class Venmo():
         | ["Payment", "Complete"]: #true
         | ["Standard Transfer", "Issued"]: #true
         | ["Payment", _] || ["Standard Transfer", _]:
-            src.warn(row, "Venmo " +& type +& " " +& id +& " has status `" +& status
-                            +& "`; not counted")
+            src.warn_record(row, "Venmo " +& type +& " " +& id +& " has status `" +& status
+                                   +& "`; not counted",
+                            "venmo", venmo_date(cols.get(row, "Datetime")), id, "")
             #false
         | ~else:
-            src.warn(row, "Venmo transaction " +& id +& " has unrecognized type `" +& type
-                            +& "`; not counted")
+            src.warn_record(row, "Venmo transaction " +& id +& " has unrecognized type `" +& type
+                                   +& "`; not counted",
+                            "venmo", venmo_date(cols.get(row, "Datetime")), id, "")
             #false
       keep_when counted
       let amount = - src.money(row, cols.get(row, "Amount (total)"))

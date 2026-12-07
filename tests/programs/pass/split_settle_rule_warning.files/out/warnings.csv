@@ -1,0 +1,2 @@
+kind,period_or_date,subject,amount,limit,partial,message
+settled_rule,2026-11-26,gifts,-30.00,,no,"rule `gifts` also matches the transaction at tests/programs/pass/split_settle_rule_warning.rhm:16:2 (2026-11-26, Sam Lee, -30.00), which `settle dinner.Sam` settles; the rule is ignored for it"
