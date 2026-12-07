@@ -425,6 +425,7 @@ Points to settle when stating them:
 - (1) is about the semantic no-overlap property. The link to the Z3 check (encoding faithful, Z3 sound) is not proved in Lean; say so in DEVIATIONS/README. Transfer rules count as rules.
 - (2) needs settles and shares to be non-negative magnitudes (reimbursements are inflows; compared by absolute value per the sign convention). The capping (applied = min(paid, remaining)) is part of the model, so the per-share hypothesis can be proved from the capping rather than assumed, if time allows.
 - Timebox: if a proof is not done in ~3 hours total, stop and report which theorems are proved, which are `sorry`, and why.
+- Done 2026-12-07 (`lean/Tally/Rules.lean`, `lean/Tally/Splits.lean`; `make lean`): all proved, no `sorry` (`#print axioms`: only propext, Classical.choice, Quot.sound). Theorem 1 `at_most_one` + `order_irrelevant`; theorem 2 `effective_bounds`; (a) `applyFrom_applied_le`, (b) `applyFrom_parts`, (c) `payment_balance`, (d) `effective_bounds_of_apply`, (e) `effective_floor`. (d)/(e) use a local `Forall₂` (core Lean has no `List.Forall₂`; it is in Mathlib). Theorem 3 not started.
 
 ## Open (pending TA answer)
 - Is modeling the overlap checker on the Pricing Rules verifier acceptable?

@@ -3,6 +3,8 @@
 #   make           install #lang tally (linked package) and compile it
 #   make test      compile, then run every test (tests/run-tests.rkt)
 #   make check     check Racket, Z3 and that static checks run
+#   make lean      build the Lean model and check its proofs (needs Lean 4.36.0;
+#                  not part of `make`)
 #   make clean     remove compiled files
 #   make uninstall remove the tally package
 #
@@ -11,7 +13,10 @@
 RACKET ?= racket
 RACO   ?= raco
 
-.PHONY: all setup build test check clean uninstall
+.PHONY: all setup build test check lean clean uninstall
+
+# lake from PATH, else elan's default location.
+LAKE ?= $(shell command -v lake 2>/dev/null || echo $(HOME)/.elan/bin/lake)
 
 all: setup build
 
@@ -27,8 +32,12 @@ test: build
 check: setup
 	$(RACKET) tools/check-setup.rkt
 
+lean:
+	cd lean && $(LAKE) build
+
 clean:
 	find tally tests tools -type d -name compiled -prune -exec rm -rf {} +
+	rm -rf lean/.lake
 
 uninstall:
 	$(RACO) pkg remove tally

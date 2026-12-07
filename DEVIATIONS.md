@@ -105,5 +105,18 @@ payment). A share may be settled in
   previous window.
 - **CSV export of reports and warnings**, besides the ledger:
   `export report <name> to "file"` and `export warnings to "file"`.
-- A Lean 4 model of the core, with proofs of rule exclusivity and
-  effective-amount bounds (planned).
+- **A Lean 4 model of the core** (`lean/`, `make lean`; not part of
+  `make`, so building Tally does not need Lean). Proved, with no `sorry`:
+  with no overlapping rules a transaction matches at most one rule (and
+  the category does not depend on rule order); a split charge's
+  effective amount is between 0 and the charge, and never below the
+  charge minus its shares, with settles (whole or divided with `for`,
+  `overpaid` or not) capped at what remains of each share; a payment is
+  its applied parts plus its excess. Caveats: the proofs are about the
+  no-overlap property itself, not about the Z3 check (that the SMT-LIB
+  encoding matches the model's `eval` and that Z3 is sound is not
+  proved); text is modeled as character lists without uppercasing; date
+  order, matching settles to transactions, and "parts add up to the
+  payment" are run-time checks the model takes as given. The planned
+  "dedup is idempotent" theorem is false with per-file counts (see
+  Dedup) and was not proved.

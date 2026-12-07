@@ -5,3 +5,4 @@ compiled/
 .DS_Store
 # Expected exports in the tests are fixtures, not output.
 !tests/programs/pass/*.files/out/
+lean/.lake/
