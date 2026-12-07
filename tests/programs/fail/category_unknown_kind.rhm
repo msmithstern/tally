@@ -1,0 +1,5 @@
+#lang tally
+
+// A category kind other than `income`.
+
+category Pay: salary

@@ -1,6 +1,6 @@
 #lang tally
 
-// Accounts, people and categories: the declarations stage 1 supports.
+// Accounts, people and categories (spending, and income with `: income`).
 
 account chase_card: credit
 account checking: checking
@@ -11,3 +11,4 @@ person Alex
 
 category Groceries
 category Dining
+category Pay: income

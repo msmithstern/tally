@@ -19,6 +19,9 @@
 // `venmo_spending` also matches the Venmo Standard Transfer row; rules
 // are not applied to rows the source marks as transfers, so it stays a
 // Transfer.
+// Paychecks and interest are in `Pay`, an income category: not spending.
+// What stays uncategorized is money received on Venmo (reimbursements,
+// stage 6, and Jordan Kim's gas money).
 
 account chase_card: credit
 account checking: checking
@@ -30,6 +33,8 @@ category Dining
 category Shopping
 category Bills
 category Rent
+category Travel
+category Pay: income
 
 load "../../../data/synthetic/chase_nov.csv" using chase into chase_card
 load "../../../data/synthetic/chase_dec.csv" using chase into chase_card
@@ -45,7 +50,7 @@ rule groceries:
   then: Groceries
 
 rule dining:
-  when: account == chase_card && (merchant == "AL FORNO" || merchant starts_with "SQ *" || merchant starts_with "CAFÉ" || merchant starts_with "BLUE BOTTLE")
+  when: account == chase_card && (merchant == "AL FORNO" || merchant starts_with "SQ *" || merchant starts_with "CAFÉ" || merchant starts_with "BLUE BOTTLE" || merchant starts_with "STARBUCKS")
   then: Dining
 
 rule shopping:
@@ -59,6 +64,14 @@ rule bills:
 rule rent:
   when: account == checking && merchant starts_with "WITHDRAWAL FROM PVD PROPERTY MGMT"
   then: Rent
+
+rule travel:
+  when: account == chase_card && merchant starts_with "UBER *"
+  then: Travel
+
+rule pay:
+  when: (account == checking && merchant starts_with "DEPOSIT FROM ACME CORP PAYROLL") || (account == savings && merchant starts_with "MONTHLY INTEREST PAID")
+  then: Pay
 
 rule venmo_spending:
   when: account == venmo_wallet && amount > 0.00

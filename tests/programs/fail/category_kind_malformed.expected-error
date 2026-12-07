@@ -1,0 +1,2 @@
+category_kind_malformed.rhm:5:0:
+malformed category declaration; expected `category <Name>` or `category <Name>: income`

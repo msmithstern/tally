@@ -14,7 +14,7 @@ category Groceries
 category Dining
 category Shopping
 category Bills
-category Income
+category Income: income
 
 load "../../../data/synthetic/chase_nov.csv" using chase into chase_card
 load "../../../data/synthetic/cap1_nov.csv" using capital_one:

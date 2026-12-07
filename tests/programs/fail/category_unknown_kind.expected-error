@@ -1,0 +1,2 @@
+category_unknown_kind.rhm:5:14:
+unknown category kind `salary`; a category is spending (`category Pay`) or income (`category Pay: income`)

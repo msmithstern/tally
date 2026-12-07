@@ -42,6 +42,9 @@ checks) with `raco make program.rhm`.
   spending line (a stand-in until per-period reports exist): the total
   of every categorized transaction except transfers, per category, and
   how many transactions no rule matched.
+- Income categories: `category Pay: income`. Their transactions
+  (paychecks, interest, statement credits) are not spending; the
+  spending line shows their total separately, in positive dollars.
 
 ## Writing rules
 No transaction may match two rules (Z3 checks every pair when the

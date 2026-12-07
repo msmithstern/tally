@@ -71,6 +71,7 @@ person Sam
 person Alex
 category Groceries
 category Dining
+category Pay: income                             // income, not spending
 
 account venmo_wallet: checking                  // Venmo is declared as checking
 
@@ -257,7 +258,7 @@ Case-insensitive. Both the field values and the predicate literals are normalize
 - Queries: outstanding balance per person.
 
 ### Settled reimbursements (decided 2026-12-05)
-- A transaction linked by `settle` counts only through its charge's effective amount: it is not categorized, not in any aggregate, and never reported as uncategorized. The ledger shows it as settling `<split>.<person>`.
+- A transaction linked by `settle` counts only through its charge's effective amount: it is not categorized, not in any aggregate, and never reported as uncategorized. The ledger shows its status as `settles <split>.<person>`.
 - If a rule (category or transfer) also matches a settled transaction: compile/run warning, rule ignored for it.
 - The reduction belongs to the charge's period (a December payback for a November charge reduces November).
 - Refunds (inflows not linked by `settle`) keep their rule's category and reduce that category's spending.
@@ -274,6 +275,28 @@ Stage 6 tests: a settled reimbursement that a rule also matches (warning, counte
 ### Savings balance and unlinked inflows (decided 2026-12-06, implement in stage 8)
 - Negative savings balance: savings accounts only. Optional opening balance on the account declaration, default 0. Proposed syntax (to confirm at stage 8): `account savings: savings opening 1000.00`. Balance = opening - sum(amounts) (inflows are negative, so they raise it). Run-time error if the balance goes below 0 on any date; the message names the account, the date and the balance, and says to check for missing data or declare an opening balance.
 - Unlinked inflow warning: an inflow (negative amount) that is not settled, not a Transfer, and not categorized (a spending category makes it a refund, an income category makes it income). Message example: "unlinked inflow: 40.00 from ALEX on 2026-11-06". This replaces "unlinked reimbursements" and covers the proposal's "unmatched transactions" warning.
+- Stage 8 tests: Jordan Kim's -12.00 "gas money" (venmo_nov.csv, 2026-11-27) produces the unlinked inflow warning. A negative-income period (an income category whose outflows exceed its inflows) is a runfail test.
+
+### Income categories (decided 2026-12-06, implemented in stage 5b)
+- `category <Name>: income` declares an income category; plain `category <Name>` is spending. Any other kind is a static error.
+- Income categories are excluded from spending. Until stage 7 the spending line shows the income total separately, in positive dollars.
+- Stage 7: per-period reports show Income (positive dollars), Spending, and Net = Income - Spending.
+- Stage 8: run-time error if an income category's total in a period is negative income (its outflows exceed its inflows). Income categories are exempt from the negative-category-spending warning.
+
+### Ledger export (decided 2026-12-06, stage 9)
+- One row per transaction: date, account, merchant, memo, id, raw amount, effective amount, status.
+- Status: the category, `Transfer`, `settles <split>.<person>`, or `uncategorized`.
+- A settled reimbursement's effective amount is 0 (it counts only through its charge), so the effective column sums to real spending (see the note on transfers and income below).
+- Never export account numbers (they are never stored).
+
+### Per-account report (decided 2026-12-06, stage 7; export in stage 9)
+- Proposed syntax (to confirm at stage 7): `report <name>: accounts [chase_card, checking]`, with optional `per month` / `per week` / `per year` / `per <period name>` (e.g. `per paycheck`) like other reports. Without `per`, it covers the whole loaded date range.
+- Per account, transfers excluded:
+  - Charged: raw purchases minus refunds (inflows in a spending category). A fully refunded purchase nets to 0. Refunds are not linked to purchases.
+  - Reimbursed: settled reimbursements against charges on this account (attributed to the charge's account and period, wherever the reimbursement arrived, e.g. a Venmo payback for a Chase charge counts under chase_card).
+  - Spent: Charged - Reimbursed (= the sum of effective amounts of the account's non-transfer, non-income transactions).
+  - Money back: income-category inflows on this account (e.g. statement credits categorized as `Rewards: income`).
+- Uncategorized outflows count in Charged; the report says how many there are.
 
 ## When checks run
 Static checks run at COMPILE TIME, like Liquid Shplait: overlap (Z3), dedup keys, split shares. All declarations in the module are collected first (via the language's `#%module-begin`), then checked during expansion, so `raco make` fails and errors point to source locations. Dynamic checks run when the program runs.
@@ -295,7 +318,7 @@ Implemented in stage 4: static dedup errors (see Dedup).
 
 Implemented in stage 5 (decided 2026-12-05):
 - No new mechanism: source-marked transfers, `transfer` rules and the overlap check (stage 3) already classify every double-counting pattern. `tests/programs/pass/transfers_refunds.rhm` shows each one end to end (Chase-funded Venmo by an explicit `transfer` rule on chase_card), plus a refund (Chase Return, negative) reducing Shopping. Fail test: a funding rule written too broadly overlaps a spending rule.
-- Running a program ends with `Spending (excluding transfers): X (Category total, ...); N uncategorized transactions not counted`: the sum of categorized non-Transfer amounts. A stand-in until stage 7's aggregates replace it.
+- Running a program ends with `Spending (excluding transfers and income): X (Category total, ...); Income: Y (...); N uncategorized transactions not counted`: spending categories summed (refunds reduce them); income categories in positive dollars (added with income categories, 2026-12-06). A stand-in until stage 7's aggregates replace it.
 - Not done (decided): no warning for an unpaired transfer leg. README documents the refund pitfall with amount floors (`!(amount >= 0.00 && amount < 5.00)` keeps refunds) instead of a check.
 
 Static (compile-time) errors:
@@ -310,6 +333,7 @@ Dynamic errors:
 - Reimbursements settled against a share add up to more than the share
 - One reimbursement settled against two shares
 - Limit violated
+- Negative income in a period for an income category (see "Income categories")
 - Negative savings balance (indicates bad or missing data; see "Savings balance and unlinked inflows")
 
 Warnings:
@@ -352,7 +376,6 @@ Points to settle when stating them:
 
 Decide at the named stage (ask the user, don't invent):
 - Stage 8: what "negative limits" means (the approved proposal promises "spending limits or negative limits").
-- Stage 7: income. A user category for paychecks (e.g. `Income`) holds negative amounts, so it is subtracted from spending totals (stage 5's spending line shows -4366.41 for `tests/programs/pass/rules.rhm`) and would trip the "negative category spending" warning every period. Options: a built-in `Income` category (like Transfer) excluded from spending; or leave income uncategorized.
 - Sunday, DEVIATIONS.md and the video's Human Factors chapter: the no-overlap rule forces wordy rules. In practice every rule names its account, uses `starts_with` rather than `contains`, and sometimes adds `!` exclusions (see the CLAUDE.md example's dining rule), or Z3 finds a contrived overlap (e.g. a Venmo friend named "WHOLEFDS").
 - Sunday, DEVIATIONS.md: the Lean caveat (proves the no-overlap property, not that the Z3 encoding is faithful); Z3 is required to build; every cut feature; any change to limits.
 

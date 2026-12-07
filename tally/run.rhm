@@ -104,21 +104,26 @@ fun print_ledger(txns :: List, category_of :: Function):
               +& "  " +& pad_right(cats[t], cat_width) +& "  " +& one_line(t.merchant)
               +& (if t.memo == "" | "" | " | " +& one_line(t.memo)))
 
-// A stand-in until stage 7's aggregates: the total of every categorized
-// transaction except transfers (refunds, being negative, reduce it), with
-// each category's total, and how many transactions no rule matched (not
-// counted).
-fun print_spending(txns :: List, category_of :: Function):
+// A stand-in until stage 7's aggregates. Spending: the total of every
+// transaction in a spending category (refunds, being negative, reduce
+// it), with each category's total. Income: the total of the income
+// categories, in positive dollars. Transfers count in neither, and
+// transactions no rule matched are counted, not totalled.
+fun print_spending(txns :: List, category_of :: Function, income :: Set):
   let (totals, uncategorized):
     for values(totals :: Map = {}, n = 0) (t: txns):
       match category_of(t)
       | #false: values(totals, n + 1)
       | "Transfer": values(totals, n)
       | c: values(totals ++ { c: totals.get(c, 0) + t.amount }, n)
-  let total = for values(s = 0) ((_, v): totals): s + v
-  let parts = for List (c: totals.keys().sort()): c +& " " +& format_cents(totals[c])
-  println("Spending (excluding transfers): " +& format_cents(total)
-            +& (if parts.length() == 0 | "" | " (" +& String.join(parts, ", ") +& ")")
+  fun summary(cats :: List, sign :: Int) :: String:
+    let total = for values(s = 0) (c: cats): s + sign * totals[c]
+    let parts = for List (c: cats): c +& " " +& format_cents(sign * totals[c])
+    format_cents(total) +& (if parts.length() == 0 | "" | " (" +& String.join(parts, ", ") +& ")")
+  let cats = totals.keys().sort()
+  println("Spending (excluding transfers and income): "
+            +& summary(cats.filter(~skip: fun (c): income.contains(c)), 1)
+            +& "; Income: " +& summary(cats.filter(~keep: fun (c): income.contains(c)), -1)
             +& "; " +& count(uncategorized, "uncategorized transaction", "uncategorized transactions")
             +& " not counted")
 
@@ -146,4 +151,7 @@ fun run_program(body, dir):
   when has_data
   | let cats = for Map (t: txns): values(t, categorize(t, rules, kind_of))
     print_ledger(txns, fun (t): cats[t])
-    print_spending(txns, fun (t): cats[t])
+    let income = for Set (f: forms):
+      keep_when f is_a CategoryDecl && f.income
+      f.name
+    print_spending(txns, fun (t): cats[t], income)

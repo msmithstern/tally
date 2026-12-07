@@ -1,0 +1,33 @@
+#lang tally
+
+// Income categories: `category <Name>: income`. Their transactions are
+// not spending; the spending line shows their total separately, in
+// positive dollars. A plain `category <Name>` is spending.
+
+account checking: checking
+account card: credit
+
+category Groceries
+category Pay: income
+category Rewards: income
+
+transactions november into checking:
+  txn(date: "2026-11-14", merchant: "ACME CORP PAYROLL", amount: -2400.00)
+  txn(date: "2026-11-15", merchant: "CORNER MARKET", amount: 30.00)
+
+transactions card_activity into card:
+  txn(date: "2026-11-20", merchant: "STATEMENT CREDIT", amount: -25.00)
+  txn(date: "2026-11-21", merchant: "CORNER MARKET", amount: 12.50)
+  txn(date: "2026-11-22", merchant: "CORNER MARKET", amount: -2.50, memo: "refund")
+
+rule pay:
+  when: account == checking && merchant starts_with "ACME CORP PAYROLL"
+  then: Pay
+
+rule rewards:
+  when: account == card && merchant == "STATEMENT CREDIT"
+  then: Rewards
+
+rule groceries:
+  when: merchant starts_with "CORNER MARKET"
+  then: Groceries

@@ -1,0 +1,5 @@
+#lang tally
+
+// `income` followed by something else.
+
+category Pay: income extra

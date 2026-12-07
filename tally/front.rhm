@@ -58,7 +58,14 @@ fun parse_form(g :: Syntax):
   | 'person $(name :: Identifier)':
       PersonDecl(name_of(name), name)
   | 'category $(name :: Identifier)':
-      CategoryDecl(name_of(name), name)
+      CategoryDecl(name_of(name), name, #false)
+  | 'category $(name :: Identifier): $(kind :: Identifier)':
+      unless name_of(kind) == "income"
+      | static_error("unknown category kind `" +& name_of(kind)
+                       +& "`; a category is spending (`category " +& name_of(name)
+                       +& "`) or income (`category " +& name_of(name) +& ": income`)",
+                     kind)
+      CategoryDecl(name_of(name), name, #true)
   | 'load $(path :: String) using $(fmt :: Identifier) into $(acct :: Identifier)':
       LoadDecl(path.unwrap(), path, name_of(fmt), fmt, AccountRef(name_of(acct), acct), [])
   | 'load $(path :: String) using $(fmt :: Identifier): $(line :: Group); ...':
@@ -252,7 +259,7 @@ fun usage(form :: String) :: String:
   match form
   | "account": "`account <name>: credit | checking | savings`"
   | "person": "`person <Name>`"
-  | "category": "`category <Name>`"
+  | "category": "`category <Name>` or `category <Name>: income`"
   | "load": "`load \"<file>\" using <format> into <account>`, or `load \"<file>\" using <format>:` followed by `\"<key>\" into <account>` lines"
   | "transactions": "`transactions <name> into <account>:` followed by `txn(...)` lines"
   | "format": "`format <name>:` followed by `<field>: column \"<Column>\"` lines"

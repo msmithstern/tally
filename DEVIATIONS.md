@@ -72,6 +72,13 @@ what changed and why.
   reuse each other's names (so a name means one thing everywhere).
 
 ## Added
+- **Income categories.** `category X: income` declares an income
+  category (paychecks, interest, statement credits); plain `category X`
+  is spending. Income is never counted as spending. Reports show Income
+  (in positive dollars), Spending, and Net = Income - Spending, and an
+  income category whose outflows exceed its inflows in a period is a
+  run-time error. Without this, paychecks were either uncategorized or a
+  category with large negative "spending".
 - Negative category spending in a period is a warning.
 - Spending limits are explicit, per-program properties.
 - Paycheck windows are event-defined (between matching deposits), not
