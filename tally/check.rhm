@@ -11,6 +11,8 @@ import:
   "formats.rhm" open
   "pred.rhm" open
   "overlap.rhm" open
+  "dedup.rhm" open
+  "values.rkt" open
 
 export:
   check_program
@@ -116,6 +118,90 @@ fun check_rule(r :: RuleDecl, names :: Map):
   for (a: account_refs(r.pred)):
     check_account(AccountRef(a.name, a.at), names)
 
+// ---------------------------------------------------------- splits
+
+fun check_person(name :: String, at :: Syntax, names :: Map):
+  match names.get(name, #false)
+  | _ :: PersonDecl: #void
+  | d :: Decl:
+      static_error("`" +& name +& "` is " +& kind_word(d) +& ", not a person", at)
+  | ~else:
+      static_error("`" +& name +& "` is not a declared person", at)
+
+fun plural(n :: Int, one :: String, many :: String) :: String:
+  n +& " " +& (if n == 1 | one | many)
+
+// The lines of some inline transactions, for messages.
+fun lines_of(ts :: List) :: String:
+  String.join(for List (t: ts): t.origin, ", ")
+
+// An amount a condition pins down: `amount == X` as the whole condition
+// or as one of its top-level `&&` parts.
+fun pinned_amount(p :: Pred) :: maybe(Int):
+  match p
+  | PNum("amount", "==", v): v
+  | PAnd(l, r): pinned_amount(l) || pinned_amount(r)
+  | ~else: #false
+
+// What can be checked about splits and settles before any data is
+// loaded. Inline `transactions` are known at compile time (deduplicated
+// on their own, which can only keep fewer rows than the run will): a
+// charge or settle condition matching two of them is an error; with no
+// `load`s, inline data is all the data, so matching none is an error too.
+// Shares may not add up to more than the charge when its amount is known:
+// a charge that matches exactly one inline transaction, or a condition
+// with a top-level `amount == X`.
+fun check_splits(forms :: List, names :: Map):
+  let splits = forms.filter(~keep: fun (f): f is_a SplitDecl)
+  check_unique(splits, "split")
+  let by_name = for Map (s: splits): values(s.name, s)
+  let kind_of = for Map (f: forms):
+    keep_when f is_a AccountDecl
+    values(f.name, f.kind)
+  let keys = for Map (f: forms):
+    keep_when f is_a DedupDecl
+    values(f.account.name, f.fields)
+  let (inline, _) = dedup_sources(for List (f: forms):
+                                    keep_when f is_a TxnsDecl
+                                    f.txns,
+                                  keys)
+  let has_loads = for any (f: forms): f is_a LoadDecl
+  fun matching(p :: Pred) :: List:
+    inline.filter(~keep: fun (t): eval_pred(p, t, kind_of))
+  fun check_matches(what :: String, p :: Pred, at :: Syntax) :: List:
+    let ms = matching(p)
+    when ms.length() >= 2
+    | static_error(what +& " matches " +& plural(ms.length(), "transaction", "transactions")
+                     +& " in the inline data (" +& lines_of(ms) +& "); it must match exactly one",
+                   at)
+    when ms.length() == 0 && !has_loads
+    | static_error(what +& " matches no transaction; it must match exactly one", at)
+    ms
+  for (s: splits):
+    for (sh: s.shares):
+      check_person(sh.person, sh.at, names)
+    for (a: account_refs(s.charge)):
+      check_account(AccountRef(a.name, a.at), names)
+    let ms = check_matches("the charge of split `" +& s.name +& "`", s.charge, s.charge_at)
+    let known = (if ms.length() == 1 | ms[0].amount | #false) || pinned_amount(s.charge)
+    let total = for values(n = 0) (sh: s.shares): n + sh.amount
+    when known && total > known
+    | static_error("the shares of split `" +& s.name +& "` add up to " +& format_cents(total)
+                     +& ", more than the charge (" +& format_cents(known) +& ")",
+                   s.at)
+  for (st: forms):
+    keep_when st is_a SettleDecl
+    let sp :: SplitDecl:
+      by_name.get(st.split, #false)
+        || static_error("`" +& st.split +& "` is not a declared split", st.split_at)
+    unless (for any (sh: sp.shares): sh.person == st.person)
+    | static_error("`" +& st.person +& "` has no share in split `" +& st.split +& "`", st.person_at)
+    for (a: account_refs(st.pred)):
+      check_account(AccountRef(a.name, a.at), names)
+    check_matches("the condition of `settle " +& st.split +& "." +& st.person +& "`",
+                  st.pred, st.pred_at)
+  #void
+
 fun check_program(forms :: List):
   let names = check_unique_names(forms)
   let format_decls = forms.filter(~keep: fun (f): f is_a FormatDecl)
@@ -138,6 +224,7 @@ fun check_program(forms :: List):
         static_error("`" +& d.account.name +& "` already has a dedup at line " +& line_of(prev.at),
                      d.at)
     | ~else: seen ++ { d.account.name: d }
+  check_splits(forms, names)
   // Last, because it runs Z3: no two rules (category or transfer) overlap.
   let rules = forms.filter(~keep: fun (f): f is_a RuleDecl)
   check_unique(rules, "rule")

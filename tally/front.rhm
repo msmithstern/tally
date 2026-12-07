@@ -26,7 +26,7 @@ export:
 
 // Every form the language has (so far), for error messages.
 def form_names = ["account", "person", "category", "load", "transactions", "format",
-                  "rule", "transfer", "dedup"]
+                  "rule", "transfer", "dedup", "split", "settle"]
 
 fun name_of(id :: Syntax) :: String:
   to_string(id.unwrap())
@@ -82,6 +82,15 @@ fun parse_form(g :: Syntax):
       parse_rule(name, [clause, ...], #true)
   | '$(kw :: Identifier) $(acct :: Identifier) by [$(f :: Group), ...]' when name_of(kw) == "dedup":
       parse_dedup(kw, acct, [f, ...])
+  | 'split $(name :: Identifier): $(clause :: Group); ...':
+      parse_split(name, [clause, ...])
+  | 'settle $(sp :: Identifier) . $(person :: Identifier): $(p :: Group)':
+      SettleDecl(name_of(sp), sp, name_of(person), person, parse_pred(p), head_of(p), #false)
+  | 'settle $(sp :: Identifier) . $(person :: Identifier) $(mark :: Term): $(p :: Group)':
+      unless mark is_a Identifier && name_of(mark) == "overpaid"
+      | static_error("expected `overpaid` or `:` after `" +& name_of(sp) +& "." +& name_of(person) +& "`",
+                     mark)
+      SettleDecl(name_of(sp), sp, name_of(person), person, parse_pred(p), head_of(p), #true)
   | ~else:
       malformed(g)
 
@@ -231,6 +240,45 @@ fun parse_rule(name :: Syntax, clauses :: List, transfer :: Boolean) :: RuleDecl
   | RuleDecl(name_of(name), name, pred, "Transfer", #false, #true)
   | RuleDecl(name_of(name), name, pred, name_of(found["then"]), found["then"], #false)
 
+// ----------------------------------------------------------- splits
+
+// `split <name>:` takes `charge: <condition>` once and one or more
+// `share <Person>: <amount>` lines (one per person, positive amounts).
+fun parse_split(name :: Syntax, clauses :: List) :: SplitDecl:
+  let (charge, charge_at, shares):
+    for values(charge = #false, charge_at = #false, shares :: List = []) (c: clauses):
+      match c
+      | 'charge: $(p :: Group)':
+          when charge
+          | static_error("`charge:` is given twice", head_of(c))
+          values(parse_pred(p), head_of(p), shares)
+      | 'share $(person :: Identifier): $(v :: Group)':
+          let who = name_of(person)
+          when (for any (s: shares): s.person == who)
+          | static_error("`" +& who +& "` has two shares in split `" +& name_of(name) +& "`", person)
+          let amount = share_literal(v)
+          unless amount > 0
+          | static_error("a share must be more than 0.00", head_of(v))
+          values(charge, charge_at, shares.add(ShareDecl(who, person, amount)))
+      | ~else:
+          static_error("expected `charge: <condition>` or `share <Person>: <amount>`", head_of(c))
+  unless charge
+  | static_error("split `" +& name_of(name) +& "` has no `charge:`", name)
+  when shares.length() == 0
+  | static_error("split `" +& name_of(name) +& "` has no shares; add lines like `share Sam: 40.00`",
+                 name)
+  SplitDecl(name_of(name), name, charge, charge_at, shares)
+
+fun share_literal(v :: Syntax) :: Int:
+  fun cents(n :: Syntax) :: Int:
+    match number_to_cents(n.unwrap())
+    | c :: Int: c
+    | problem: static_error(problem, n)
+  match v
+  | '$(n :: Number)': cents(n)
+  | '- $(n :: Number)': - cents(n)
+  | ~else: static_error("a share must be an amount such as 40.00", head_of(v))
+
 // ----------------------------------------------------------- dedup
 
 fun parse_dedup(kw :: Syntax, acct :: Syntax, groups :: List) :: DedupDecl:
@@ -266,6 +314,8 @@ fun usage(form :: String) :: String:
   | "rule": "`rule <name>:` followed by `when: <condition>` and `then: <Category>`"
   | "transfer": "`transfer <name>:` followed by `when: <condition>`"
   | "dedup": "`dedup <account> by [<field>, ...]`"
+  | "split": "`split <name>:` followed by `charge: <condition>` and `share <Person>: <amount>` lines"
+  | "settle": "`settle <split>.<Person>: <condition>` or `settle <split>.<Person> overpaid: <condition>`"
 
 fun malformed(g :: Syntax):
   let head = head_of(g)

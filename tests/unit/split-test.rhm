@@ -1,0 +1,83 @@
+#lang rhombus
+
+// Tests for splits and settles at run time (tally/split.rhm): effective
+// amounts, the order settles are applied in, and overpayments.
+
+import:
+  lib("tally/split.rhm") open
+  lib("tally/ast.rhm") open
+  lib("tally/pred.rhm") open
+  lib("tally/txn.rhm") open
+  lib("tally/values.rkt") open
+
+fun day(s :: String) :: Int: parse_date(s, "YYYY-MM-DD")
+
+fun txn(merchant :: String, amount :: Int, date :: String, ~memo: memo :: String = "") :: Transaction:
+  transaction(~date: day(date), ~merchant: merchant, ~memo: memo, ~amount: amount,
+              ~account: "card", ~id: #false, ~origin: "test:" +& merchant +& memo)
+
+def kind_of = { "card": "credit" }
+
+fun settle(person :: String, memo :: String, ~overpaid: overpaid :: Boolean = #false) :: SettleDecl:
+  SettleDecl("dinner", 'dinner', person, 'p', parse_pred('memo == $memo'), 'p', overpaid)
+
+fun dinner(shares :: List) :: SplitDecl:
+  SplitDecl("dinner", 'dinner', parse_pred('merchant == "AL FORNO"'), 'c',
+            for List ([p, n]: shares): ShareDecl(p, 'p', n))
+
+// Runs find_settled and apply_splits on `txns`; nothing is categorized.
+fun run(txns :: List, split :: SplitDecl, settles :: List) :: SplitResult:
+  let settled = find_settled(txns, settles, kind_of)
+  apply_splits(txns, [split], settles, settled, fun (i): #false, kind_of)
+
+def charge = txn("AL FORNO", 10000, "2026-11-25")
+
+// Two shares settled in full: the charge keeps only the user's part,
+// settled rows are 0, other rows keep their raw amount.
+block:
+  let txns = [charge,
+              txn("SAM", -4000, "2026-11-26", ~memo: "A"),
+              txn("ALEX", -4000, "2026-11-27", ~memo: "B"),
+              txn("JORDAN", -1200, "2026-11-27", ~memo: "C")]
+  let r = run(txns, dinner([["Sam", 4000], ["Alex", 4000]]), [settle("Sam", "A"), settle("Alex", "B")])
+  check r.effective ~is { 0: 2000, 1: 0, 2: 0, 3: -1200 }
+  check r.charges ~is { 0: "dinner" }
+  check r.lines[1] ~is "Owed to you: Alex 0.00, Sam 0.00"
+
+// A partly settled share: what remains is still owed.
+block:
+  let txns = [charge, txn("ALEX", -2500, "2026-11-27", ~memo: "B")]
+  let r = run(txns, dinner([["Alex", 4000]]), [settle("Alex", "B")])
+  check r.effective ~is { 0: 7500, 1: 0 }
+  check r.lines[1] ~is "Owed to you: Alex 15.00"
+
+// A marked overpayment is capped at what remains; the settled row's
+// effective amount is minus the excess, so raw = applied + effective.
+block:
+  let txns = [charge, txn("SAM", -4151, "2026-11-26", ~memo: "A")]
+  let r = run(txns, dinner([["Sam", 4000]]), [settle("Sam", "A", ~overpaid: #true)])
+  check r.effective ~is { 0: 6000, 1: -151 }
+  check txns[1].amount ~is -4000 + r.effective[1]
+  check r.lines[0] ~is "Split dinner: AL FORNO on 2026-11-25, 100.00, effective 60.00; Sam owes 0.00 of 40.00 (overpaid by 1.51)"
+
+// A marked settle that does not exceed the share has no excess.
+block:
+  let txns = [charge, txn("SAM", -1000, "2026-11-26", ~memo: "A")]
+  let r = run(txns, dinner([["Sam", 4000]]), [settle("Sam", "A", ~overpaid: #true)])
+  check r.effective ~is { 0: 9000, 1: 0 }
+
+// Settles are applied in date order, not program order: the earlier
+// (marked) payment uses up the share, so the later unmarked one is the
+// error, even though it is declared first.
+block:
+  let txns = [charge,
+              txn("SAM", -1000, "2026-11-30", ~memo: "LATE"),
+              txn("SAM", -4500, "2026-11-26", ~memo: "EARLY")]
+  check run(txns, dinner([["Sam", 4000]]), [settle("Sam", "LATE"), settle("Sam", "EARLY", ~overpaid: #true)]) ~throws "pays 10.00 when 0.00 remains"
+
+// Same date: load order decides.
+block:
+  let txns = [charge,
+              txn("SAM", -3000, "2026-11-26", ~memo: "FIRST"),
+              txn("SAM", -3000, "2026-11-26", ~memo: "SECOND")]
+  check run(txns, dinner([["Sam", 4000]]), [settle("Sam", "SECOND"), settle("Sam", "FIRST")]) ~throws "test:SAMSECOND (2026-11-26, SAM, -30.00) pays 30.00 when 10.00 remains"

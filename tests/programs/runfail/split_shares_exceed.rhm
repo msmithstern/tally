@@ -1,0 +1,17 @@
+#lang tally
+
+// Shares adding up to more than the loaded charge (100.00).
+
+account card: credit
+account venmo: checking
+person Sam
+person Alex
+category Dining
+
+load "../../../data/synthetic/chase_nov.csv" using chase into card
+load "../../../data/synthetic/venmo_nov.csv" using venmo into venmo
+
+split dinner:
+  charge: account == card && merchant == "AL FORNO"
+  share Sam: 60.00
+  share Alex: 60.00

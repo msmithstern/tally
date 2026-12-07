@@ -1,0 +1,1 @@
+settle_transfer.rhm:18:19: `settle dinner.Sam` matches the transaction at ../../../data/synthetic/chase_nov.csv:4 (2026-11-22, Payment Thank You-Mobile, -850.00), which its bank export marks as a transfer

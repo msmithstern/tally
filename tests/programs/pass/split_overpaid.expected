@@ -1,0 +1,7 @@
+Tally program: 2 accounts, 1 person, 1 category
+Ledger: 2 transactions (date, account, amount, effective amount, status, merchant | memo)
+2026-11-25  card      100.00      60.00  Dining              AL FORNO
+2026-11-26  venmo     -41.51      -1.51  settles dinner.Sam  Sam Lee
+Split dinner: AL FORNO on 2026-11-25, 100.00, effective 60.00; Sam owes 0.00 of 40.00 (overpaid by 1.51)
+Owed to you: Sam 0.00
+Spending (excluding transfers and income): 60.00 (Dining 60.00); Income: 0.00; 0 unlinked inflows not counted

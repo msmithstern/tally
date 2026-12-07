@@ -1,19 +1,19 @@
 Tally program: 2 accounts, 0 people, 0 categories
 Dedup chase_card: dropped 1 duplicate
-Ledger: 15 transactions
-2026-11-02  chase_card       9.80  -         CAFÉ LUNA
-2026-11-05  chase_card       6.45  -         Blue Bottle Coffee
-2026-11-05  checking       -40.00  -         Cash
-2026-11-05  checking       -40.00  -         Cash
-2026-11-08  chase_card      17.40  -         UBER *TRIP | airport ride
-2026-11-10  chase_card      24.99  -         AMAZON MKTPL*XY98ZW
-2026-11-12  chase_card      22.10  -         SQ *JOE'S PIZZA, INC
-2026-11-15  chase_card      38.75  -         WHOLEFDS PVD 10234
-2026-11-18  chase_card      45.00  -         VENMO *JORDAN KIM
-2026-11-22  chase_card    -850.00  Transfer  Payment Thank You-Mobile
-2026-11-25  chase_card     100.00  -         AL FORNO
-2026-11-28  chase_card      54.20  -         TRADER JOE'S #552
-2026-12-01  chase_card       5.95  -         STARBUCKS STORE 1234
-2026-12-03  chase_card     -24.99  -         AMAZON MKTPL*XY98ZW
-2026-12-04  chase_card      61.03  -         TRADER JOE'S #552
-Spending (excluding transfers and income): 0.00; Income: 0.00; 14 uncategorized transactions not counted
+Ledger: 15 transactions (date, account, amount, effective amount, status, merchant | memo)
+2026-11-02  chase_card       9.80       9.80  -         CAFÉ LUNA
+2026-11-05  chase_card       6.45       6.45  -         Blue Bottle Coffee
+2026-11-05  checking       -40.00     -40.00  -         Cash
+2026-11-05  checking       -40.00     -40.00  -         Cash
+2026-11-08  chase_card      17.40      17.40  -         UBER *TRIP | airport ride
+2026-11-10  chase_card      24.99      24.99  -         AMAZON MKTPL*XY98ZW
+2026-11-12  chase_card      22.10      22.10  -         SQ *JOE'S PIZZA, INC
+2026-11-15  chase_card      38.75      38.75  -         WHOLEFDS PVD 10234
+2026-11-18  chase_card      45.00      45.00  -         VENMO *JORDAN KIM
+2026-11-22  chase_card    -850.00    -850.00  Transfer  Payment Thank You-Mobile
+2026-11-25  chase_card     100.00     100.00  -         AL FORNO
+2026-11-28  chase_card      54.20      54.20  -         TRADER JOE'S #552
+2026-12-01  chase_card       5.95       5.95  -         STARBUCKS STORE 1234
+2026-12-03  chase_card     -24.99     -24.99  -         AMAZON MKTPL*XY98ZW
+2026-12-04  chase_card      61.03      61.03  -         TRADER JOE'S #552
+Spending (excluding transfers and income): 385.67 (Uncategorized 385.67); Income: 0.00; 3 unlinked inflows not counted

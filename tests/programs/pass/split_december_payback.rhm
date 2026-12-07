@@ -1,0 +1,26 @@
+#lang tally
+
+// A December payback for a November charge: the reduction belongs to the
+// charge, so the November row's effective amount drops (stage 7's
+// per-month report will show it in November). The December row counts
+// only through the charge.
+
+account card: credit
+account venmo: checking
+person Alex
+category Dining
+
+transactions card_rows into card:
+  txn(date: "2026-11-20", merchant: "NOODLE BAR", amount: 48.00)
+transactions venmo_rows into venmo:
+  txn(date: "2026-12-02", merchant: "Alex Kim", amount: -24.00, memo: "noodles")
+
+rule dining:
+  when: account == card && merchant starts_with "NOODLE"
+  then: Dining
+
+split noodles:
+  charge: merchant starts_with "NOODLE"
+  share Alex: 24.00
+
+settle noodles.Alex: account == venmo && memo == "noodles"

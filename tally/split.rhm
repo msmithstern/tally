@@ -1,0 +1,162 @@
+#lang rhombus
+
+// Splits and settles at run time (after loading and dedup).
+//
+// `split <name>:` identifies one charge and declares each person's share;
+// `settle <split>.<Person>:` links one reimbursement to one share. A
+// settled reimbursement counts only through its charge: the charge's
+// effective amount is its raw amount minus what is applied from the
+// settles on its shares, and the reimbursement is not categorized.
+//
+// A share's settles are applied in date order (ties: load order). A
+// settle larger than what remains of the share is an error, unless it is
+// marked `overpaid`: then it applies only what remains, and the rest is
+// the excess. A settled row's effective amount is minus its excess (0 if
+// none), so on every settled row raw = applied + effective (applied and
+// raw being negative, as inflows are).
+//
+// Transactions are identified by their index in the run's list.
+
+import:
+  "ast.rhm" open
+  "txn.rhm" open
+  "pred.rhm" open
+  "values.rkt" open
+  "errors.rkt" open
+
+export:
+  find_settled
+  apply_splits
+  SplitResult
+  describe_txn
+
+fun describe_txn(t :: Transaction) :: String:
+  "the transaction at " +& t.origin +& " (" +& day_to_iso(t.date) +& ", "
+    +& t.merchant.replace("\n", " ", ~all: #true) +& ", " +& format_cents(t.amount) +& ")"
+
+fun settle_name(st :: SettleDecl) :: String:
+  st.split +& "." +& st.person
+
+fun matches(p :: Pred, txns :: List, kind_of :: Map) :: List:
+  for List (t: txns, i: 0..):
+    keep_when eval_pred(p, t, kind_of)
+    i
+
+fun exactly_one(what :: String, p :: Pred, at :: Syntax, txns :: List, kind_of :: Map) :: Int:
+  match matches(p, txns, kind_of)
+  | [i]: i
+  | []: run_error(what +& " matches no transaction; it must match exactly one", at)
+  | is:
+      run_error(what +& " matches " +& is.length() +& " transactions ("
+                  +& String.join(for List (i: is): txns[i].origin, ", ")
+                  +& "); it must match exactly one",
+                at)
+
+// Index of each settled transaction -> its SettleDecl. Each settle must
+// match exactly one transaction, an inflow that its source does not mark
+// as a transfer, and no transaction may be settled twice.
+fun find_settled(txns :: List, settles :: List, kind_of :: Map) :: Map:
+  for values(settled :: Map = {}) (st :: SettleDecl: settles):
+    let i = exactly_one("the condition of `settle " +& settle_name(st) +& "`",
+                        st.pred, st.pred_at, txns, kind_of)
+    let t :: Transaction = txns[i]
+    unless t.amount < 0
+    | run_error("`settle " +& settle_name(st) +& "` matches " +& describe_txn(t)
+                  +& ", which is not money coming in; a settle links a reimbursement",
+                st.pred_at)
+    when t.transfer
+    | run_error("`settle " +& settle_name(st) +& "` matches " +& describe_txn(t)
+                  +& ", which its bank export marks as a transfer",
+                st.pred_at)
+    match settled.get(i, #false)
+    | prev :: SettleDecl:
+        run_error(describe_txn(t) +& " is settled by both `settle " +& settle_name(prev)
+                    +& "` (line " +& line_of(prev.split_at) +& ") and `settle "
+                    +& settle_name(st) +& "`; a reimbursement settles at most one share",
+                  st.split_at)
+    | ~else: settled ++ { i: st }
+
+// `effective`: index -> effective amount (every transaction).
+// `charges`: index -> split name, for split charges.
+// `lines`: the split summary, one line per split, then who owes what.
+class SplitResult(effective :: Map, charges :: Map, lines :: List)
+
+// `category_of(i)` is a transaction's category (or "Transfer", or #false).
+fun apply_splits(txns :: List, splits :: List, settles :: List, settled :: Map,
+                 category_of :: Function, kind_of :: Map) :: SplitResult:
+  // The charges.
+  let charges :: Map:
+    for values(charges :: Map = {}) (s :: SplitDecl: splits):
+      let i = exactly_one("the charge of split `" +& s.name +& "`", s.charge, s.charge_at,
+                          txns, kind_of)
+      let t :: Transaction = txns[i]
+      unless t.amount > 0
+      | run_error("the charge of split `" +& s.name +& "` matches " +& describe_txn(t)
+                    +& ", which is not money going out",
+                  s.charge_at)
+      when category_of(i) == "Transfer"
+      | run_error("the charge of split `" +& s.name +& "` matches " +& describe_txn(t)
+                    +& ", which is a transfer",
+                  s.charge_at)
+      match charges.get(i, #false)
+      | other :: String:
+          run_error(describe_txn(t) +& " is the charge of both split `" +& other
+                      +& "` and split `" +& s.name +& "`; a charge belongs to one split",
+                    s.charge_at)
+      | ~else: #void
+      let total = for values(n = 0) (sh: s.shares): n + sh.amount
+      when total > t.amount
+      | run_error("the shares of split `" +& s.name +& "` add up to " +& format_cents(total)
+                    +& ", more than its charge, " +& describe_txn(t),
+                  s.at)
+      charges ++ { i: s.name }
+  let charge_of = for Map ((i, name): charges): values(name, i)
+  // Apply each share's settles.
+  let (effective, lines, owed):
+    for values(effective :: Map = {}, lines :: List = [], owed :: Map = {}):
+      each s :: SplitDecl: splits
+      let ci = charge_of[s.name]
+      let (eff, parts, owed2, applied_total):
+        for values(eff :: Map = effective, parts :: List = [], owed2 :: Map = owed, total = 0):
+          each sh :: ShareDecl: s.shares
+          let mine = for List ((i, st): settled):
+            keep_when st.split == s.name && st.person == sh.person
+            i
+          let ordered = mine.sort(fun (a, b):
+                                    let ta :: Transaction = txns[a]
+                                    let tb :: Transaction = txns[b]
+                                    if ta.date == tb.date | a < b | ta.date < tb.date)
+          let (eff2, remaining, excess):
+            for values(e :: Map = eff, remaining = sh.amount, excess = 0) (i: ordered):
+              let st :: SettleDecl = settled[i]
+              let paid = - txns[i].amount
+              cond
+              | paid <= remaining: values(e ++ { i: 0 }, remaining - paid, excess)
+              | st.overpaid:
+                  values(e ++ { i: - (paid - remaining) }, 0, excess + paid - remaining)
+              | ~else:
+                  run_error("the settles on `" +& s.name +& "." +& sh.person +& "` add up to more than the share ("
+                              +& format_cents(sh.amount) +& "): " +& describe_txn(txns[i])
+                              +& " pays " +& format_cents(paid) +& " when " +& format_cents(remaining)
+                              +& " remains; mark it `settle " +& s.name +& "." +& sh.person
+                              +& " overpaid:` if the extra is a real overpayment",
+                            st.split_at)
+          let part = sh.person +& " owes " +& format_cents(remaining) +& " of " +& format_cents(sh.amount)
+                       +& (if excess > 0 | " (overpaid by " +& format_cents(excess) +& ")" | "")
+          values(eff2, parts.add(part), owed2 ++ { sh.person: owed2.get(sh.person, 0) + remaining },
+                 total + sh.amount - remaining)
+      let t :: Transaction = txns[ci]
+      let eff_charge = t.amount - applied_total
+      let line = "Split " +& s.name +& ": " +& t.merchant +& " on " +& day_to_iso(t.date) +& ", "
+                   +& format_cents(t.amount) +& ", effective " +& format_cents(eff_charge) +& "; "
+                   +& String.join(parts, "; ")
+      values(eff ++ { ci: eff_charge }, lines.add(line), owed2)
+  let all_effective = for Map (t: txns, i: 0..):
+    values(i, effective.get(i, t.amount))
+  let owed_line:
+    if owed.length() == 0
+    | []
+    | ["Owed to you: " +& String.join(for List (p: owed.keys().sort()):
+                                        p +& " " +& format_cents(owed[p]),
+                                      ", ")]
+  SplitResult(all_effective, charges, lines ++ owed_line)

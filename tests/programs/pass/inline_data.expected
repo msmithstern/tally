@@ -1,7 +1,7 @@
 Tally program: 1 account, 0 people, 0 categories
-Ledger: 4 transactions
-2024-02-29  checking      12.00  -  Leap day
-2026-11-05  checking     -40.00  -  Cash from Sam | dinner
-2026-11-06  checking      -3.50  -  Refund
-2026-11-06  checking       0.10  -  café | fields in any order
-Spending (excluding transfers and income): 0.00; Income: 0.00; 4 uncategorized transactions not counted
+Ledger: 4 transactions (date, account, amount, effective amount, status, merchant | memo)
+2024-02-29  checking      12.00      12.00  -  Leap day
+2026-11-05  checking     -40.00     -40.00  -  Cash from Sam | dinner
+2026-11-06  checking      -3.50      -3.50  -  Refund
+2026-11-06  checking       0.10       0.10  -  café | fields in any order
+Spending (excluding transfers and income): 12.10 (Uncategorized 12.10); Income: 0.00; 2 unlinked inflows not counted

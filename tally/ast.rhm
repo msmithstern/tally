@@ -10,6 +10,7 @@ import:
 export:
   Decl AccountDecl PersonDecl CategoryDecl
   AccountRef LoadDecl KeyLine TxnsDecl FormatDecl FieldSpec RuleDecl DedupDecl
+  SplitDecl ShareDecl SettleDecl
   account_kinds builtin_categories format_fields
 
 // Declarations of names. Accounts, people and categories share one
@@ -77,3 +78,16 @@ class RuleDecl(name :: String,
 
 // `dedup <account> by [<field>, ...]`. `at` is the `dedup` keyword.
 class DedupDecl(account :: AccountRef, at :: Syntax, fields :: List)
+
+// `split <name>:` with `charge: <pred>` (once) and `share <Person>: <amount>`
+// lines (at least one; amounts in cents, positive).
+class SplitDecl(name :: String, at :: Syntax, charge :: Pred, charge_at :: Syntax,
+                shares :: List)
+
+// `share <Person>: <amount>` in a split.
+class ShareDecl(person :: String, at :: Syntax, amount :: Int)
+
+// `settle <split>.<Person>: <pred>`, or `settle <split>.<Person> overpaid: <pred>`
+// (the payment may exceed what remains of the share; the excess is capped).
+class SettleDecl(split :: String, split_at :: Syntax, person :: String, person_at :: Syntax,
+                 pred :: Pred, pred_at :: Syntax, overpaid :: Boolean)

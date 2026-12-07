@@ -1,8 +1,8 @@
 Tally program: 2 accounts, 0 people, 3 categories
-Ledger: 5 transactions
-2026-11-14  checking   -2400.00  Pay        ACME CORP PAYROLL
-2026-11-15  checking      30.00  Groceries  CORNER MARKET
-2026-11-20  card         -25.00  Rewards    STATEMENT CREDIT
-2026-11-21  card          12.50  Groceries  CORNER MARKET
-2026-11-22  card          -2.50  Groceries  CORNER MARKET | refund
-Spending (excluding transfers and income): 40.00 (Groceries 40.00); Income: 2425.00 (Pay 2400.00, Rewards 25.00); 0 uncategorized transactions not counted
+Ledger: 5 transactions (date, account, amount, effective amount, status, merchant | memo)
+2026-11-14  checking   -2400.00   -2400.00  Pay        ACME CORP PAYROLL
+2026-11-15  checking      30.00      30.00  Groceries  CORNER MARKET
+2026-11-20  card         -25.00     -25.00  Rewards    STATEMENT CREDIT
+2026-11-21  card          12.50      12.50  Groceries  CORNER MARKET
+2026-11-22  card          -2.50      -2.50  Groceries  CORNER MARKET | refund
+Spending (excluding transfers and income): 40.00 (Groceries 40.00); Income: 2425.00 (Pay 2400.00, Rewards 25.00); 0 unlinked inflows not counted

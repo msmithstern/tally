@@ -1,0 +1,1 @@
+split_charge_inflow.rhm:15:10: the charge of split `dinner` matches the transaction at ../../../data/synthetic/chase_nov.csv:4 (2026-11-22, Payment Thank You-Mobile, -850.00), which is not money going out

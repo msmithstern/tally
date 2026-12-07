@@ -1,6 +1,6 @@
 Tally program: 1 account, 0 people, 0 categories
-Ledger: 3 transactions
-2026-11-03  wallet       4.50  -  Corner Store
-2026-11-04  wallet      18.00  -  Book Shop, The | gift for Alex
-2026-11-05  wallet      -4.50  -  Refund Corner Store
-Spending (excluding transfers and income): 0.00; Income: 0.00; 3 uncategorized transactions not counted
+Ledger: 3 transactions (date, account, amount, effective amount, status, merchant | memo)
+2026-11-03  wallet       4.50       4.50  -  Corner Store
+2026-11-04  wallet      18.00      18.00  -  Book Shop, The | gift for Alex
+2026-11-05  wallet      -4.50      -4.50  -  Refund Corner Store
+Spending (excluding transfers and income): 22.50 (Uncategorized 22.50); Income: 0.00; 1 unlinked inflow not counted

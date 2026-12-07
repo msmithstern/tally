@@ -1,0 +1,2 @@
+split_settle_rule_warning.rhm:31:7: rule `gifts` also matches the transaction at 
+split_settle_rule_warning.rhm:16:2 (2026-11-26, Sam Lee, -30.00), which `settle dinner.Sam` settles; the rule is ignored for it

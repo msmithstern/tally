@@ -264,6 +264,12 @@ Case-insensitive. Both the field values and the predicate literals are normalize
 - Refunds (inflows not linked by `settle`) keep their rule's category and reduce that category's spending.
 Stage 6 tests: a settled reimbursement that a rule also matches (warning, counted once), and a December payback for a November charge (reduces November).
 
+### Overpayments (decided 2026-12-06, stage 6)
+- Syntax: `settle <split>.<Person> overpaid: <condition>`. Any other word after `<split>.<Person>` is a static error.
+- A share's settles are applied in transaction date order (ties: load order), each reducing what remains of the share. An unmarked settle larger than what remains is a run-time error. A marked one applies only what remains; the rest is the excess. So a marked overpayment followed (by date) by an unmarked settle on a used-up share is still an error. A marked settle with no excess is fine (no warning).
+- The charge's effective amount never goes below charge - shares. A settled row's effective amount is minus its excess (0 if none), so raw = applied + effective on every settled row.
+- The split summary shows "Sam overpaid by 1.51". The excess is never spending; in the per-account report (stage 7) it counts as Money back on the account that received the payment.
+
 ### Periods and aggregates
 - Calendar periods: week, month, year.
 - Paycheck windows: periods between deposits matching a rule (event-defined, not calendar-defined). Lower priority; may be cut.
@@ -322,8 +328,16 @@ Implemented in stage 4: static dedup errors (see Dedup).
 
 Implemented in stage 5 (decided 2026-12-05):
 - No new mechanism: source-marked transfers, `transfer` rules and the overlap check (stage 3) already classify every double-counting pattern. `tests/programs/pass/transfers_refunds.rhm` shows each one end to end (Chase-funded Venmo by an explicit `transfer` rule on chase_card), plus a refund (Chase Return, negative) reducing Shopping. Fail test: a funding rule written too broadly overlaps a spending rule.
-- Running a program ends with `Spending (excluding transfers and income): X (Category total, ...); Income: Y (...); N uncategorized transactions not counted`: spending categories summed (refunds reduce them); income categories in positive dollars (added with income categories, 2026-12-06). A stand-in until stage 7's aggregates replace it.
+- Running a program ends with a spending line (format updated in stage 6, below): spending categories summed (refunds reduce them); income categories in positive dollars (added with income categories, 2026-12-06). A stand-in until stage 7's aggregates replace it.
 - Not done (decided): no warning for an unpaired transfer leg. README documents the refund pitfall with amount floors (`!(amount >= 0.00 && amount < 5.00)` keeps refunds) instead of a check.
+
+Implemented in stage 6 (decided 2026-12-06): `split` / `settle` (`tally/split.rhm`, checks in `tally/check.rhm`).
+- Static: split without/with repeated `charge:`, unknown clause, no shares; share for an undeclared or non-person name, repeated person, <= 0, more than 2 decimals; duplicate split name; settle naming an unknown split or a person without a share in it; malformed settle; bad `overpaid` marker; undeclared accounts in conditions. Against the inline `transactions` (deduplicated on their own, a lower bound on what the run keeps): a charge or settle condition matching 2+ inline rows; matching none when the program has no `load`s; shares exceeding a charge known from one inline match or a top-level `amount == X`.
+- Dynamic: charge or settle condition matching 0 or 2+ transactions; charge not an outflow, or a Transfer; one transaction the charge of two splits; shares exceeding the charge; settled transaction not an inflow, or marked a transfer by its bank export; one reimbursement settling two shares; settles on a share exceeding it (unless `overpaid`).
+- Interpretation: a settled transaction that a `transfer` rule matches is a warning (rule ignored), like any rule, per "Settled reimbursements"; only a transfer marked by the source itself is an error.
+- Warning (run time only): a rule (category or transfer) that also matches a settled transaction; the rule is ignored for it.
+- Ledger: every row has raw and effective amounts and a status (category, `Transfer`, `settles <split>.<Person>`, or `-`). After the ledger, one summary line per split ("Split dinner: AL FORNO on 2026-11-25, 100.00, effective 20.00; Sam owes 0.00 of 40.00; ...") and "Owed to you: <Person> <amount>, ...".
+- Spending line (stand-in until stage 7): `Spending (excluding transfers and income): X (Category ..., Uncategorized Y); Income: Z (...); N unlinked inflows not counted`, with effective amounts. Uncategorized outflows are the `Uncategorized` bucket; settled reimbursements count only through their charge.
 
 Static (compile-time) errors:
 - Overlapping rules (Z3)

@@ -1,0 +1,1 @@
+settle_malformed.rhm:18:0: malformed settle declaration; expected `settle <split>.<Person>: <condition>` or `settle <split>.<Person> overpaid: <condition>`

@@ -1,0 +1,7 @@
+Tally program: 2 accounts, 1 person, 1 category
+Ledger: 2 transactions (date, account, amount, effective amount, status, merchant | memo)
+2026-11-20  card       48.00      24.00  Dining                NOODLE BAR
+2026-12-02  venmo     -24.00       0.00  settles noodles.Alex  Alex Kim | noodles
+Split noodles: NOODLE BAR on 2026-11-20, 48.00, effective 24.00; Alex owes 0.00 of 24.00
+Owed to you: Alex 0.00
+Spending (excluding transfers and income): 24.00 (Dining 24.00); Income: 0.00; 0 unlinked inflows not counted

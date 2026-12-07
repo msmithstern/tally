@@ -15,6 +15,7 @@ import:
   "errors.rkt" open
   "pred.rhm" open
   "dedup.rhm" open
+  "split.rhm" open
 
 export:
   run_program
@@ -84,48 +85,60 @@ fun pad_left(s :: String, n :: Int) :: String:
   String.make(math.max(0, n - s.length()), Char" ") ++ s
 
 // For now, running a program prints its ledger: every transaction,
-// by date, then account, then the order it was loaded in, with its
-// category ("-" if none).
-fun print_ledger(txns :: List, category_of :: Function):
-  let numbered = for List (t: txns, i: 0..): [t, i]
-  let sorted = numbered.sort(fun ([a :: Transaction, i], [b :: Transaction, j]):
-                               cond
-                               | a.date != b.date: a.date < b.date
-                               | a.account != b.account: a.account < b.account
-                               | ~else: i < j)
+// by date, then account, then the order it was loaded in, with its raw
+// and effective amounts and its status: category, Transfer,
+// `settles <split>.<Person>`, or "-" if no rule matched.
+fun print_ledger(txns :: List, effective :: Map, status :: Map):
+  let sorted = (for List (i: 0..txns.length()): i).sort(fun (i, j):
+                                                         let a :: Transaction = txns[i]
+                                                         let b :: Transaction = txns[j]
+                                                         cond
+                                                         | a.date != b.date: a.date < b.date
+                                                         | a.account != b.account: a.account < b.account
+                                                         | ~else: i < j)
   let width = for values(w = 0) (t: txns): math.max(w, t.account.length())
-  let cats = for Map (t: txns): values(t, category_of(t) || "-")
-  let cat_width = for values(w = 0) (t: txns): math.max(w, cats[t].length())
-  println("Ledger: " +& count(txns.length(), "transaction", "transactions"))
-  for (p: sorted):
-    let t :: Transaction = p[0]
+  let shown = for Map ((i, st): status): values(i, st || "-")
+  let st_width = for values(w = 0) ((_, st): shown): math.max(w, st.length())
+  println("Ledger: " +& count(txns.length(), "transaction", "transactions")
+            +& " (date, account, amount, effective amount, status, merchant | memo)")
+  for (i: sorted):
+    let t :: Transaction = txns[i]
     println(day_to_iso(t.date) +& "  " +& pad_right(t.account, width)
               +& "  " +& pad_left(format_cents(t.amount), 9)
-              +& "  " +& pad_right(cats[t], cat_width) +& "  " +& one_line(t.merchant)
+              +& "  " +& pad_left(format_cents(effective[i]), 9)
+              +& "  " +& pad_right(shown[i], st_width) +& "  " +& one_line(t.merchant)
               +& (if t.memo == "" | "" | " | " +& one_line(t.memo)))
 
-// A stand-in until stage 7's aggregates. Spending: the total of every
-// transaction in a spending category (refunds, being negative, reduce
-// it), with each category's total. Income: the total of the income
-// categories, in positive dollars. Transfers count in neither, and
-// transactions no rule matched are counted, not totalled.
-fun print_spending(txns :: List, category_of :: Function, income :: Set):
-  let (totals, uncategorized):
-    for values(totals :: Map = {}, n = 0) (t: txns):
-      match category_of(t)
-      | #false: values(totals, n + 1)
-      | "Transfer": values(totals, n)
-      | c: values(totals ++ { c: totals.get(c, 0) + t.amount }, n)
+// A stand-in until stage 7's aggregates, using effective amounts.
+// Spending: every transaction in a spending category (refunds, being
+// negative, reduce it), plus uncategorized outflows as `Uncategorized`.
+// Income: the income categories, in positive dollars. Transfers and
+// settled reimbursements count in neither; uncategorized inflows
+// (unlinked) are counted, not totalled.
+fun print_spending(txns :: List, effective :: Map, status :: Map, settled :: Map, income :: Set):
+  let (totals, unlinked):
+    for values(totals :: Map = {}, n = 0) (t: txns, i: 0..):
+      let amount = effective[i]
+      cond
+      | settled.has_key(i): values(totals, n)
+      | ~else:
+          match status[i]
+          | #false:
+              if t.amount > 0
+              | values(totals ++ { "Uncategorized": totals.get("Uncategorized", 0) + amount }, n)
+              | values(totals, n + 1)
+          | "Transfer": values(totals, n)
+          | c: values(totals ++ { c: totals.get(c, 0) + amount }, n)
   fun summary(cats :: List, sign :: Int) :: String:
     let total = for values(s = 0) (c: cats): s + sign * totals[c]
     let parts = for List (c: cats): c +& " " +& format_cents(sign * totals[c])
     format_cents(total) +& (if parts.length() == 0 | "" | " (" +& String.join(parts, ", ") +& ")")
-  let cats = totals.keys().sort()
-  println("Spending (excluding transfers and income): "
-            +& summary(cats.filter(~skip: fun (c): income.contains(c)), 1)
-            +& "; Income: " +& summary(cats.filter(~keep: fun (c): income.contains(c)), -1)
-            +& "; " +& count(uncategorized, "uncategorized transaction", "uncategorized transactions")
-            +& " not counted")
+  let named = totals.keys().sort().filter(~skip: fun (c): c == "Uncategorized")
+  let spending = named.filter(~skip: fun (c): income.contains(c))
+                   ++ (if totals.has_key("Uncategorized") | ["Uncategorized"] | [])
+  println("Spending (excluding transfers and income): " +& summary(spending, 1)
+            +& "; Income: " +& summary(named.filter(~keep: fun (c): income.contains(c)), -1)
+            +& "; " +& count(unlinked, "unlinked inflow", "unlinked inflows") +& " not counted")
 
 fun run_program(body, dir):
   let forms = parse_program(body)
@@ -149,9 +162,28 @@ fun run_program(body, dir):
     keep_when f is_a AccountDecl
     values(f.name, f.kind)
   when has_data
-  | let cats = for Map (t: txns): values(t, categorize(t, rules, kind_of))
-    print_ledger(txns, fun (t): cats[t])
+  | let settled = find_settled(txns, forms.filter(~keep: fun (f): f is_a SettleDecl), kind_of)
+    // A settled reimbursement is not categorized; a rule that matches it
+    // anyway is ignored for it, with a warning.
+    for ((i, st): settled):
+      for (r :: RuleDecl: rules):
+        when eval_pred(r.pred, txns[i], kind_of)
+        | warn(location_of(st.split_at),
+               (if r.transfer | "transfer rule `" | "rule `") +& r.name +& "` also matches "
+                 +& describe_txn(txns[i]) +& ", which `settle " +& st.split +& "." +& st.person
+                 +& "` settles; the rule is ignored for it")
+    let cats = for Map (t: txns, i: 0..):
+      values(i, if settled.has_key(i) | #false | categorize(t, rules, kind_of))
+    let result = apply_splits(txns, forms.filter(~keep: fun (f): f is_a SplitDecl),
+                              forms.filter(~keep: fun (f): f is_a SettleDecl),
+                              settled, fun (i): cats[i], kind_of)
+    let status = for Map ((i, c): cats):
+      values(i, match settled.get(i, #false)
+                | st :: SettleDecl: "settles " +& st.split +& "." +& st.person
+                | ~else: c)
+    print_ledger(txns, result.effective, status)
+    for (l: result.lines): println(l)
     let income = for Set (f: forms):
       keep_when f is_a CategoryDecl && f.income
       f.name
-    print_spending(txns, fun (t): cats[t], income)
+    print_spending(txns, result.effective, cats, settled, income)

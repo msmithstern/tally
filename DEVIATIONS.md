@@ -58,7 +58,11 @@ what changed and why.
   by-merchant split is replaced by `split` (identifies exactly one
   charge, declares shares) and `settle` (links a specific reimbursement,
   by Venmo ID or by predicate, to one share). A share may be settled in
-  several instalments; their total may not exceed the share.
+  several instalments; their total may not exceed the share, unless a
+  settle is marked `overpaid` (`settle dinner.Sam overpaid: ...`). A
+  marked overpayment counts only up to what remains of the share, so a
+  charge's effective amount never drops below what the shares leave; the
+  excess is reported ("Sam overpaid by 1.51") and is never spending.
 - **Transfers are a built-in category.** Card payments and other moves
   between the user's own accounts are classified by `transfer` rules,
   which take part in the overlap check with category rules. Rows a bank

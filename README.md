@@ -41,12 +41,34 @@ checks) with `raco make program.rhm`.
 - Stage 5: transfers and refunds. Money moving between your own
   accounts is `Transfer` and never counts as spending; refunds are
   negative and reduce their category. Running a program ends with a
-  spending line (a stand-in until per-period reports exist): the total
-  of every categorized transaction except transfers, per category, and
-  how many transactions no rule matched.
+  spending line (a stand-in until per-period reports exist): spending
+  per category (uncategorized outflows as `Uncategorized`), income, and
+  how many inflows nothing accounts for.
 - Income categories: `category Pay: income`. Their transactions
   (paychecks, interest, statement credits) are not spending; the
   spending line shows their total separately, in positive dollars.
+- Stage 6: splits. `split` names one charge and each person's share;
+  `settle` links a reimbursement to a share (by Venmo ID or any
+  condition). The ledger shows each transaction's raw and effective
+  amount: a split charge drops by what has been paid back, and the
+  reimbursement itself counts 0 (status `settles dinner.Sam`). After the
+  ledger, each split's summary and what each person still owes.
+
+## Splits
+```
+split dinner:
+  charge: account == chase_card && date == "2026-11-25" && merchant == "AL FORNO"
+  share Sam: 40.00
+  share Alex: 40.00
+
+settle dinner.Sam: id == "0412398750918273641"           // a Venmo ID
+settle dinner.Alex: account == venmo_wallet && memo == "dinner pt 1"
+settle dinner.Alex: account == venmo_wallet && memo == "dinner pt 2"
+```
+A charge and each settle must match exactly one transaction. A share may
+be paid back in instalments, but not past the share: if someone really
+did pay too much, write `settle dinner.Sam overpaid: ...`, and only what
+remains of the share is applied (the summary shows the overpayment).
 
 ## Writing rules
 No transaction may match two rules (Z3 checks every pair when the

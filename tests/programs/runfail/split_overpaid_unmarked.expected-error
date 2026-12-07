@@ -1,0 +1,2 @@
+split_overpaid_unmarked.rhm:24:7: the settles on `dinner.Sam` add up to more than the share (40.00): the transaction at 
+split_overpaid_unmarked.rhm:14:2 (2026-11-26, Sam Lee, -41.51) pays 41.51 when 40.00 remains; mark it `settle dinner.Sam overpaid:` if the extra is a real overpayment

@@ -1,0 +1,1 @@
+settle_outflow.rhm:18:19: `settle dinner.Sam` matches the transaction at ../../../data/synthetic/venmo_nov.csv:5 (2026-11-04, Jordan Kim, 8.00), which is not money coming in; a settle links a reimbursement

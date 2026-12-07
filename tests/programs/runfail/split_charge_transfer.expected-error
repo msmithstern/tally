@@ -1,0 +1,1 @@
+split_charge_transfer.rhm:15:10: the charge of split `dinner` matches the transaction at ../../../data/synthetic/venmo_nov.csv:11 (2026-11-29, Standard Transfer, 40.00), which is a transfer
