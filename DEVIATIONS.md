@@ -53,7 +53,8 @@ what changed and why.
   the earliest-loaded file is kept. Text fields are compared
   case-insensitively, as rules match. A consequence: dedup is not
   idempotent if its output keeps its file boundaries, so the planned
-  Lean "dedup is idempotent" theorem is restated or dropped.
+  Lean "dedup is idempotent" theorem was restated: for each key, dedup
+  keeps exactly the largest per-file count (proved, see below).
 - **Splits and reimbursements are explicit.** The proposal's
   by-merchant split is replaced by `split` (identifies exactly one
   charge, declares shares) and `settle` (links a specific reimbursement,
@@ -119,4 +120,8 @@ payment). A share may be settled in
   order, matching settles to transactions, and "parts add up to the
   payment" are run-time checks the model takes as given. The planned
   "dedup is idempotent" theorem is false with per-file counts (see
-  Dedup) and was not proved.
+  Dedup); it is replaced by: for each key, dedup keeps exactly as many
+  rows as the file with the most rows with that key, and its output is a
+  sublist of the loaded rows (only drops, keeps load order). The dedup
+  model's key is generic (uppercasing and field selection are not
+  modeled).

@@ -78,7 +78,7 @@ checks) with `raco make program.rhm`.
   redirects exports into a temporary directory.
 
 ## Lean model
-`lean/` models Tally's rules and splits in Lean 4 (v4.36.0, no Mathlib).
+`lean/` models Tally's rules, splits and dedup in Lean 4 (v4.36.0, no Mathlib).
 `make lean` checks the proofs (not part of `make`):
 - `Tally/Rules.lean`: theorem 1, `at_most_one` (no overlapping rules ⇒ a
   transaction matches at most one rule), and `order_irrelevant`.
@@ -87,6 +87,9 @@ checks) with `raco make program.rhm`.
   per `for` part): `applyFrom_applied_le`, `effective_bounds_of_apply`,
   `effective_floor` (effective ≥ charge - shares), `payment_balance`,
   `applyFrom_parts`.
+- `Tally/Dedup.lean`: theorem 3, `dedup_count` (for each key, dedup keeps
+  exactly the largest per-file count), and `dedup_sublist` (dedup only
+  drops rows, keeping load order).
 
 These prove the no-overlap property, not that the Z3 check is faithful
 to it.
