@@ -399,7 +399,7 @@ Warnings:
 - Unlinked inflows (see "Savings balance and unlinked inflows")
 
 Error messages use domain terms and point to the source location, e.g. "rules `groceries` and `shopping` both match merchant \"TRADER JOE'S\"".
-- TODO (low priority, before stage 10 (demos)): suppress Racket's stack trace ("context...:") after Tally errors, so errors show only the domain message.
+- Error display (decided 2026-12-07, `tally/errors.rkt`): static and run-time Tally errors are `exn:fail:tally`, a subtype of `exn:fail:user` with empty continuation marks and the location as `prop:exn:srclocs`. Racket prints only `file:line:col: message` (no `context...:`, `compilation context...:` or `location...:` lines; `raco make` still exits 1). DrRacket highlighting is kept: its REPL and background expansion read `exn:srclocs` for an `exn:fail:user` too (checked in `drracket/private/debug.rkt`, `rep.rkt`, `expanding-place.rkt`; not tried in the DrRacket GUI). Tally's internal errors (`error`) keep their stack trace. The test harness fails any fail/runfail program whose output contains `context...:` or `location...:`.
 
 ## Build order
 1. Project skeleton, `make` build, test harness, adapted z3.rkt with its own test, compile-time check spike

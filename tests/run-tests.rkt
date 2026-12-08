@@ -22,7 +22,9 @@
 ;; to point TALLY_Z3 at a fake z3 in tests/fixtures).
 ;;
 ;; No program's output may contain the synthetic data's account numbers
-;; (Tally never prints them).
+;; (Tally never prints them). A fail or runfail program's output must not
+;; contain Racket's "context...:" or "location...:" lines: Tally errors
+;; show only their message and location.
 ;;
 ;; Each program runs in its own process. Exits 1 if anything failed.
 
@@ -122,6 +124,10 @@
 (define failures '())
 (define passed 0)
 
+(define (racket-trace text)
+  (filter (lambda (s) (string-contains? text s))
+          '("context...:" "location...:")))
+
 (define (fail! name why)
   (set! failures (cons name failures))
   (printf "FAIL  ~a\n~a\n" name
@@ -199,6 +205,8 @@
         (fail! name (format "failed but wrote files: ~a" (map car (files-under (out-dir-for f)))))]
        [(pair? (leaked text))
         (fail! name (format "printed an account number: ~a" (leaked text)))]
+       [(pair? (racket-trace text))
+        (fail! name (format "printed Racket's ~a:\n~a" (string-join (racket-trace text) ", ") text))]
        [(pair? (missing-lines expected-file text))
         (fail! name (format "error output lacks:\n~a\nerror output was:\n~a"
                             (string-join (missing-lines expected-file text) "\n") text))]
@@ -219,6 +227,8 @@
      (cond
        [(pair? (leaked text))
         (fail! name (format "printed an account number: ~a" (leaked text)))]
+       [(pair? (racket-trace text))
+        (fail! name (format "printed Racket's ~a:\n~a" (string-join (racket-trace text) ", ") text))]
        [(pair? missing)
         (fail! name (format "error output lacks:\n~a\nerror output was:\n~a"
                             (string-join missing "\n") text))]
