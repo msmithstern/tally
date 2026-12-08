@@ -97,6 +97,10 @@ trace.
 - `Tally/Dedup.lean`: theorem 3, `dedup_count` (for each key, dedup keeps
   exactly the largest per-file count), and `dedup_sublist` (dedup only
   drops rows, keeping load order).
+- `Tally/Examples.lean`: sanity checks. Each theorem instantiated with
+  concrete values that satisfy its hypotheses, and `decide` checks that
+  the model reproduces numbers from the tests (`split_overpaid`,
+  `split_divided`, `dedup_per_file`, `examples/03_operations.rhm`).
 
 These prove the no-overlap property, not that the Z3 check is faithful
 to it.
