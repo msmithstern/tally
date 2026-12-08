@@ -1,0 +1,8 @@
+Tally program: 1 account, 0 people, 1 category
+Ledger: 2 transactions (date, account, amount, effective amount, status, merchant | memo)
+2026-11-28  chase_card      54.20      54.20  Groceries  TRADER JOE'S #552 | purchase
+2026-11-29  chase_card      -4.20      -4.20  Groceries  TRADER JOE'S #552 | refund
+Report monthly: spending by category per month
+period   Groceries  Uncategorized  Spending  Income     Net
+2026-11      50.00           0.00     50.00    0.00  -50.00
+Total: Income 0.00, Spending 50.00 (Groceries 50.00), Net -50.00; 0 unlinked inflows not counted; 0 limit warnings

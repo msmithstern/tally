@@ -1,0 +1,32 @@
+#lang tally
+
+// Chapter: Tooling (~25 s). CSV in, CSV out.
+// - In: bank exports through formats (here the program's own).
+// - Out: the ledger, a report and every warning, as CSV files in out/
+//   (written only if the run has no error).
+// - `raco make` runs the static checks (Z3 included) at compile time;
+//   DrRacket highlights errors at their location.
+// - `make test` runs the test suite; `make lean` checks the Lean proofs.
+
+account credit_union: checking
+
+category Health
+
+format riverside:
+  date: column "Posted Date" as "MM/DD/YYYY"
+  merchant: column "Payee"
+  amount: column "Amount" negated
+  memo: column "Notes"
+  id: column "Ref"
+
+load "../data/synthetic/riverside_cu_nov.csv" using riverside into credit_union
+
+rule health:
+  when: merchant starts_with "CVS"
+  then: Health
+
+report monthly: spending by category per month
+
+export ledger to "out/ledger.csv"
+export report monthly to "out/monthly.csv"
+export warnings to "out/warnings.csv"

@@ -1,0 +1,39 @@
+date,account,merchant,memo,id,amount,effective,status
+2026-11-01,checking,Withdrawal from PVD PROPERTY MGMT,,,1500.00,1500.00,Rent
+2026-11-02,chase_card,CAFÉ LUNA,,,9.80,9.80,Dining
+2026-11-03,checking,Withdrawal to SAVINGS,,,300.00,300.00,Transfer
+2026-11-03,credit_union,CITY GYM,monthly membership,RCU-1001,45.00,45.00,Health
+2026-11-03,savings,Deposit from CHECKING,,,-300.00,-300.00,Transfer
+2026-11-04,venmo_wallet,Jordan Kim,🍕 pizza night,4120938475610293847,8.00,8.00,Friends
+2026-11-05,chase_card,Blue Bottle Coffee,,,6.45,6.45,Dining
+2026-11-07,checking,Withdrawal from NATIONAL GRID,,,64.30,64.30,Bills
+2026-11-08,chase_card,UBER *TRIP,airport ride,,17.40,7.40,Travel
+2026-11-10,chase_card,AMAZON MKTPL*XY98ZW,,,24.99,24.99,Shopping
+2026-11-12,chase_card,"SQ *JOE'S PIZZA, INC",,,22.10,22.10,Dining
+2026-11-14,checking,Deposit from ACME CORP PAYROLL,,,-2400.00,-2400.00,Pay
+2026-11-15,chase_card,WHOLEFDS PVD 10234,,,38.75,38.75,Groceries
+2026-11-16,credit_union,CVS PHARMACY,,RCU-1002,12.49,12.49,Health
+2026-11-18,chase_card,VENMO *JORDAN KIM,,,45.00,45.00,Transfer
+2026-11-18,venmo_wallet,Jordan Kim,Thanksgiving groceries 🦃,4129384756102938475,45.00,45.00,Friends
+2026-11-19,checking,Withdrawal from VENMO PAYMENT,,,60.00,60.00,Transfer
+2026-11-19,venmo_wallet,Taylor Ng,concert tickets 🎶,4130293847561029384,60.00,60.00,Friends
+2026-11-20,chase_card,NOODLE BAR,,,45.00,25.00,Dining
+2026-11-20,credit_union,CVS PHARMACY,returned item,RCU-1003,-4.00,-4.00,Health
+2026-11-22,chase_card,Payment Thank You-Mobile,,,-850.00,-850.00,Transfer
+2026-11-22,checking,Withdrawal from CHASE CREDIT CRD EPAY,,,850.00,850.00,Transfer
+2026-11-25,chase_card,AL FORNO,,,100.00,20.00,Dining
+2026-11-26,venmo_wallet,Sam Lee,Al Forno 🍝,0412398750918273641,-40.00,0.00,settles dinner.Sam
+2026-11-27,venmo_wallet,Alex Kim,dinner pt 1,4138475610293847561,-25.00,0.00,settles dinner.Alex
+2026-11-27,venmo_wallet,Jordan Kim,gas money ⛽,4138475610293847999,-12.00,-12.00,uncategorized
+2026-11-28,chase_card,TRADER JOE'S #552,,,54.20,54.20,Groceries
+2026-11-28,checking,Deposit from ACME CORP PAYROLL,,,-2400.00,-2400.00,Pay
+2026-11-29,chase_card,Blue Bottle Coffee,,,5.95,5.95,Dining
+2026-11-29,chase_card,Blue Bottle Coffee,,,5.95,5.95,Dining
+2026-11-29,venmo_wallet,Standard Transfer,,4140293847561029384,40.00,40.00,Transfer
+2026-11-30,checking,Deposit from VENMO CASHOUT,,,-40.00,-40.00,Transfer
+2026-11-30,savings,Monthly Interest Paid,,,-1.23,-1.23,Pay
+2026-11-30,venmo_wallet,Alex Kim,dinner pt 2,4141029384756102938,-15.00,0.00,settles dinner.Alex
+2026-11-30,venmo_wallet,Taylor Ng,lunch + cab,4150000000000000001,-30.00,0.00,"settles lunch.Taylor, cab.Taylor"
+2026-12-01,chase_card,STARBUCKS STORE 1234,,,5.95,5.95,Dining
+2026-12-03,chase_card,AMAZON MKTPL*XY98ZW,,,-24.99,-24.99,Shopping
+2026-12-04,chase_card,TRADER JOE'S #552,,,61.03,61.03,Groceries

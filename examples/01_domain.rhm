@@ -1,0 +1,37 @@
+#lang tally
+
+// Chapter: Domain (~25 s).
+// A Tally program is a personal budget policy: accounts, categories and
+// rules. A bank export is its input; Tally never changes it, it only
+// derives categories and totals from it.
+
+account chase_card: credit
+
+category Groceries
+category Dining
+category Shopping
+category Travel
+
+load "../data/synthetic/chase_nov.csv" using chase into chase_card
+
+rule groceries:
+  when: merchant starts_with "TRADER JOE" || merchant starts_with "WHOLEFDS"
+  then: Groceries
+
+rule dining:
+  when: merchant == "AL FORNO" || merchant starts_with "SQ *" || merchant starts_with "CAFÉ" || merchant starts_with "BLUE BOTTLE"
+  then: Dining
+
+rule shopping:
+  when: merchant starts_with "AMAZON"
+  then: Shopping
+
+rule travel:
+  when: merchant starts_with "UBER"
+  then: Travel
+
+// The card's Venmo charge is only the funding leg of a Venmo payment.
+transfer venmo_funding:
+  when: merchant starts_with "VENMO *"
+
+report monthly: spending by category per month

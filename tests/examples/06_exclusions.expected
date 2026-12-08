@@ -1,0 +1,7 @@
+Tally program: 1 account, 0 people, 1 category
+Ledger: 1 transaction (date, account, amount, effective amount, status, merchant | memo)
+2026-11-12  chase_card      12.96      12.96  Travel  CAFE DE FLORE PARIS | EUR 12.00
+Report monthly: spending by category per month
+period   Travel  Uncategorized  Spending  Income     Net
+2026-11   12.96           0.00     12.96    0.00  -12.96
+Total: Income 0.00, Spending 12.96 (Travel 12.96), Net -12.96; 0 unlinked inflows not counted; 0 limit warnings

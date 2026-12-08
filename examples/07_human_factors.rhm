@@ -1,0 +1,27 @@
+#lang tally
+
+// Chapter: Human Factors, part 2. The idiom the no-overlap rule leads to:
+// every rule names its account and matches merchants with `starts_with`.
+// The rules are wordier, but each transaction's category is unambiguous,
+// and the order of the rules does not matter.
+
+account chase_card: credit
+account venmo_wallet: checking
+
+category Groceries
+category Friends
+
+transactions card into chase_card:
+  txn(date: "2026-11-15", merchant: "WHOLEFDS PVD 10234", amount: 38.75)
+transactions venmo into venmo_wallet:
+  txn(date: "2026-11-04", merchant: "Jordan Kim", amount: 8.00, memo: "pizza night")
+
+rule groceries:
+  when: account == chase_card && merchant starts_with "WHOLEFDS"
+  then: Groceries
+
+rule friends:
+  when: account == venmo_wallet && amount > 0.00
+  then: Friends
+
+report monthly: spending by category per month

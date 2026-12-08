@@ -1,0 +1,1 @@
+examples/06_currency_field.rhm:9:74: unknown field `currency`; expected date, merchant, amount, memo or id

@@ -1,0 +1,1 @@
+examples/errors/2_bad_for.rhm:25:53: the amount after `for` must be positive (the part of the payment that settles this share)

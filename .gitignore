@@ -6,3 +6,4 @@ compiled/
 # Expected exports in the tests are fixtures, not output.
 !tests/programs/pass/*.files/out/
 lean/.lake/
+!tests/examples/*.files/out/

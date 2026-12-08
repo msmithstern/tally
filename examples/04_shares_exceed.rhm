@@ -1,0 +1,26 @@
+#lang tally
+
+// Chapter: Semantic Properties, part 3. Split shares cannot exceed the
+// charge. The charge is inline data, so its amount is known at compile
+// time and `raco make` fails. (With loaded data, the same check runs
+// when the program runs. The Lean model proves the effective amount stays
+// between 0 and the charge.)
+
+account chase_card: credit
+
+person Sam
+person Alex
+
+category Dining
+
+transactions dinner into chase_card:
+  txn(date: "2026-11-25", merchant: "AL FORNO", amount: 100.00)
+
+rule dining:
+  when: merchant == "AL FORNO"
+  then: Dining
+
+split dinner:
+  charge: merchant == "AL FORNO"
+  share Sam: 60.00
+  share Alex: 50.00

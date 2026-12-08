@@ -1,0 +1,6 @@
+warning: ../../data/synthetic/venmo_nov.csv:7: uncategorized outflow: 60.00 to TAYLOR NG on 2026-11-19
+warning: ../../data/synthetic/venmo_nov.csv:8: unlinked inflow: 40.00 from SAM LEE on 2026-11-26
+warning: ../../data/synthetic/venmo_nov.csv:9: unlinked inflow: 25.00 from ALEX KIM on 2026-11-27
+warning: ../../data/synthetic/venmo_nov.csv:10: unlinked inflow: 12.00 from JORDAN KIM on 2026-11-27
+warning: ../../data/synthetic/venmo_nov.csv:12: unlinked inflow: 15.00 from ALEX KIM on 2026-11-30
+warning: examples/errors/5_warnings.rhm:18:6: limit Friends <= 50.00 per month: 2026-11 has 53.00, over by 3.00 (partial: data from 2026-11-04)

@@ -1,0 +1,26 @@
+#lang tally
+
+// Chapter: Human Factors (~25 s), part 1. Tally is for programmers, and
+// unforgiving. These two rules look harmless, but Z3 finds a transaction
+// both match: a Venmo payment to a friend whose name contains "WHOLEFDS".
+// Tally rejects the program anyway. The idiomatic fix:
+// 07_human_factors.rhm.
+
+account chase_card: credit
+account venmo_wallet: checking
+
+category Groceries
+category Friends
+
+transactions card into chase_card:
+  txn(date: "2026-11-15", merchant: "WHOLEFDS PVD 10234", amount: 38.75)
+transactions venmo into venmo_wallet:
+  txn(date: "2026-11-04", merchant: "Jordan Kim", amount: 8.00, memo: "pizza night")
+
+rule groceries:
+  when: merchant contains "WHOLEFDS"
+  then: Groceries
+
+rule friends:
+  when: account == venmo_wallet && amount > 0.00
+  then: Friends

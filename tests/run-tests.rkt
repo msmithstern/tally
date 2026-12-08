@@ -26,6 +26,9 @@
 ;; contain Racket's "context...:" or "location...:" lines: Tally errors
 ;; show only their message and location.
 ;;
+;; examples/**/X.rhm             the demos; expectations in
+;;                                 tests/examples/ (see that section)
+;;
 ;; Each program runs in its own process. Exits 1 if anything failed.
 
 (require racket/system racket/port racket/string racket/list racket/file
@@ -149,19 +152,15 @@
       (pass! (short f))
       (fail! (short f) (string-append out err))))
 
-;; ----- programs that must work -----
-(for ([f (in-list (files-in "programs/pass" #".rhm"))])
-  (define name (short f))
+(define (check-pass f name expected-file warnings-file files-dir)
   (define-values (made? _o make-err) (make-program f))
   (cond
     [(not made?) (fail! name (string-append "did not compile:\n" make-err))]
     [else
      (define-values (ran? out run-err) (run-program f))
      (define err (string-append make-err run-err))
-     (define expected-file (with-ext f #".expected"))
-     (define warnings-file (with-ext f #".expected-warnings"))
-     ;; X.files/<name>: each must equal the exported file of that name.
-     (define expected-files (files-under (path-replace-extension f #".files")))
+     ;; files-dir/<name>: each must equal the exported file of that name.
+     (define expected-files (files-under files-dir))
      (define exported (files-under (out-dir-for f)))
      (define file-problems
        (for/list ([ef (in-list expected-files)]
@@ -186,6 +185,11 @@
         (fail! name (format "warnings lack:\n~a\nstderr was:\n~a"
                             (string-join (missing-lines warnings-file err) "\n") err))]
        [else (pass! name)])]))
+
+;; ----- programs that must work -----
+(for ([f (in-list (files-in "programs/pass" #".rhm"))])
+  (check-pass f (short f) (with-ext f #".expected") (with-ext f #".expected-warnings")
+              (path-replace-extension f #".files")))
 
 ;; ----- programs that must fail when run -----
 (for ([f (in-list (files-in "programs/runfail" #".rhm"))])
@@ -233,6 +237,45 @@
         (fail! name (format "error output lacks:\n~a\nerror output was:\n~a"
                             (string-join missing "\n") text))]
        [else (pass! name)])]))
+
+;; ----- the demo programs in examples/ -----
+;; Expectations live in tests/examples/, at the same relative path: an
+;; example with X.expected-error must fail (compiling or running) with
+;; those lines; any other must work, like a pass program (X.expected,
+;; X.expected-warnings, X.files/).
+(define examples-dir (simplify-path (build-path here ".." "examples")))
+(define (example-expect f ext)
+  (path-replace-extension
+   (build-path here "examples" (find-relative-path examples-dir (simplify-path f))) ext))
+(define example-files
+  (if (directory-exists? examples-dir)
+      (sort (for/list ([f (in-directory examples-dir)]
+                       #:when (and (file-exists? f) (equal? (path-get-extension f) #".rhm")))
+              f)
+            string<? #:key path->string)
+      '()))
+(for ([f (in-list example-files)])
+  (define name (short f))
+  (define error-file (example-expect f #".expected-error"))
+  (cond
+    [(file-exists? error-file)
+     (define-values (made? mout merr) (make-program f))
+     (define-values (ran? rout rerr)
+       (if made? (run-program f) (values #f "" "")))
+     (define text (string-append mout merr rout rerr))
+     (cond
+       [ran? (fail! name "ran without error, but it should have failed")]
+       [(pair? (leaked text))
+        (fail! name (format "printed an account number: ~a" (leaked text)))]
+       [(pair? (racket-trace text))
+        (fail! name (format "printed Racket's ~a:\n~a" (string-join (racket-trace text) ", ") text))]
+       [(pair? (missing-lines error-file text))
+        (fail! name (format "error output lacks:\n~a\nerror output was:\n~a"
+                            (string-join (missing-lines error-file text) "\n") text))]
+       [else (pass! name)])]
+    [else
+     (check-pass f name (example-expect f #".expected") (example-expect f #".expected-warnings")
+                 (example-expect f #".files"))]))
 
 ;; Remove the temporary export directories.
 (for ([d (in-hash-values out-dirs)])

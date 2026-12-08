@@ -1,0 +1,1 @@
+examples/04_overlap_error.rhm:21:5: rule `groceries` (line 17) and rule `shopping` both match a transaction with merchant "TRADER JOE'S"; a transaction may match at most one rule

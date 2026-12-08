@@ -1,0 +1,19 @@
+#lang tally
+
+// Chapter: Exclusions (~25 s). One currency (USD). A purchase abroad is
+// recorded as the card charged it, in dollars; the original euros can
+// only be noted in the memo. There is no currency field: adding one is a
+// compile-time error (06_currency_field.rhm).
+
+account chase_card: credit
+
+category Travel
+
+transactions trip into chase_card:
+  txn(date: "2026-11-12", merchant: "CAFE DE FLORE PARIS", amount: 12.96, memo: "EUR 12.00")
+
+rule travel:
+  when: memo starts_with "EUR"
+  then: Travel
+
+report monthly: spending by category per month

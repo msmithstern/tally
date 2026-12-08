@@ -1,0 +1,8 @@
+Tally program: 2 accounts, 0 people, 2 categories
+Ledger: 2 transactions (date, account, amount, effective amount, status, merchant | memo)
+2026-11-04  venmo_wallet       8.00       8.00  Friends    Jordan Kim | pizza night
+2026-11-15  chase_card        38.75      38.75  Groceries  WHOLEFDS PVD 10234
+Report monthly: spending by category per month
+period   Friends  Groceries  Uncategorized  Spending  Income     Net
+2026-11     8.00      38.75           0.00     46.75    0.00  -46.75
+Total: Income 0.00, Spending 46.75 (Friends 8.00, Groceries 38.75), Net -46.75; 0 unlinked inflows not counted; 0 limit warnings

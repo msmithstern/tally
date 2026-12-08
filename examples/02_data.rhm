@@ -1,0 +1,38 @@
+#lang tally
+
+// Chapter: Data (~25 s).
+// Every source maps onto one fixed transaction record: date, account,
+// merchant, memo, optional id, and amount in exact cents. Money leaving
+// you is positive, money coming in negative.
+//
+// - chase, capital_one, venmo: standard-library formats (not keywords).
+// - riverside: this program's own column mapping.
+// - transactions: inline data, checked at compile time.
+//
+// Capital One files hold several accounts, keyed by the last 4 digits;
+// the digits map to account names and are never stored or printed.
+// No rules here, so every row is uncategorized: run with 2>/dev/null to
+// hide those warnings (the Errors chapter covers them).
+
+account chase_card: credit
+account checking: checking
+account savings: savings opening 5000.00
+account venmo_wallet: checking
+account credit_union: checking
+
+format riverside:
+  date: column "Posted Date" as "MM/DD/YYYY"
+  merchant: column "Payee"
+  amount: column "Amount" negated
+  memo: column "Notes"
+  id: column "Ref"
+
+load "../data/synthetic/chase_nov.csv" using chase into chase_card
+load "../data/synthetic/cap1_nov.csv" using capital_one:
+  "4821" into checking
+  "7350" into savings
+load "../data/synthetic/venmo_nov.csv" using venmo into venmo_wallet
+load "../data/synthetic/riverside_cu_nov.csv" using riverside into credit_union
+
+transactions cash into checking:
+  txn(date: "2026-11-05", merchant: "Cash from Alex", amount: -40.00, memo: "dinner")

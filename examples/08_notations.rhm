@@ -1,0 +1,27 @@
+#lang tally
+
+// Chapter: Notations (~25 s).
+// - Rhombus/Shrubbery syntax: `name: body` blocks, lists in [ ], no
+//   ad hoc text format.
+// - Sign convention: money leaving you is positive, money coming in is
+//   negative (a refund is negative and reduces its category).
+// - Money is exact cents: 54.20 is 5420 cents; 54.201 is a compile-time
+//   error (08_three_decimals.rhm).
+// - Dates are strings "YYYY-MM-DD", checked at compile time.
+// - Text matching ignores case: "trader joe" matches "TRADER JOE'S #552".
+// - The proposal's accounting parentheses, (4.20) for -4.20, cannot be
+//   used: Shrubbery reads (4.20) as grouping. Hence the sign convention.
+
+account chase_card: credit
+
+category Groceries
+
+transactions receipts into chase_card:
+  txn(date: "2026-11-28", merchant: "TRADER JOE'S #552", amount: 54.20, memo: "purchase")
+  txn(date: "2026-11-29", merchant: "TRADER JOE'S #552", amount: -4.20, memo: "refund")
+
+rule groceries:
+  when: merchant starts_with "trader joe"
+  then: Groceries
+
+report monthly: spending by category per month

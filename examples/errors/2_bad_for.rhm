@@ -1,0 +1,25 @@
+#lang tally
+
+// Static error: the part of a divided payment must be a positive amount.
+
+account chase_card: credit
+account venmo_wallet: checking
+
+person Taylor
+
+category Dining
+
+transactions lunch into chase_card:
+  txn(date: "2026-11-20", merchant: "NOODLE BAR", amount: 45.00)
+transactions payback into venmo_wallet:
+  txn(date: "2026-11-30", merchant: "Taylor Ng", amount: -20.00, id: "4150000000000000001")
+
+rule dining:
+  when: account == chase_card && merchant == "NOODLE BAR"
+  then: Dining
+
+split lunch:
+  charge: merchant == "NOODLE BAR"
+  share Taylor: 20.00
+
+settle lunch.Taylor: id == "4150000000000000001" for 0.00

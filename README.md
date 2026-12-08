@@ -76,6 +76,13 @@ checks) with `raco make program.rhm`.
   partial, message). Paths are relative to the program; files are written
   only if the run succeeds. `TALLY_TEST_OUT` is a test-only hook that
   redirects exports into a temporary directory.
+- Stage 10: demos. `examples/` has one program per proposal-template
+  chapter (Domain, Data, Operations, Semantic Properties, Errors,
+  Exclusions, Human Factors, Notations, Tooling) plus an overview; see
+  `examples/README.md`. `make test` checks their output too.
+
+Errors print as one line, `file:line:col: message`, with no Racket stack
+trace.
 
 ## Lean model
 `lean/` models Tally's rules, splits and dedup in Lean 4 (v4.36.0, no Mathlib).

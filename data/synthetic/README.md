@@ -12,6 +12,13 @@ Capital One savings (last 4 `7350`), Venmo.
   negative, Memo usually empty, newest first.
 - `chase_dec.csv`: Chase card, 11/26–12/05. Overlaps `chase_nov.csv`
   (the 11/28 Trader Joe's row is in both) for dedup.
+- `chase_nov_late.csv`: a second Chase download for 11/20–11/30 (for the
+  demos in `examples/`). It repeats three rows of `chase_nov.csv` (11/22
+  payment, 11/25 AL FORNO, 11/28 Trader Joe's) and has two identical
+  Blue Bottle coffees on 11/29, which are two real purchases.
+- `riverside_cu_nov.csv`: a made-up credit union, read with a program's
+  own `format` (examples): MM/DD/YYYY dates, purchases negative, a Ref
+  column, newest first.
 - `cap1_nov.csv`: Capital One checking and savings in one file. Dates
   MM/DD/YY, amounts unsigned with inconsistent decimals ("40", "60.00"),
   Debit/Credit gives direction, newest first, Balance per account.
@@ -40,7 +47,8 @@ Capital One savings (last 4 `7350`), Venmo.
 | Reimbursement in instalments | venmo 11/27 Alex Kim `+ $25.00`, 11/30 `+ $15.00` |
 | Unlinked reimbursement | venmo 11/27 Jordan Kim `+ $12.00` `gas money ⛽` |
 | Refund in a later month | chase_dec 12/03 Amazon Return 24.99 for chase 11/10 -24.99 |
-| Duplicate across overlapping exports | chase 11/28 Trader Joe's -54.20 in both Chase files |
+| Duplicate across overlapping exports | chase 11/28 Trader Joe's -54.20 in both Chase files (and in `chase_nov_late.csv`) |
+| Identical rows in one export (both kept) | `chase_nov_late.csv` 11/29 two Blue Bottle Coffee -5.95 |
 | Paycheck deposits | cap1 11/14 and 11/28 `ACME CORP PAYROLL` |
 | Quoted field with a comma | chase 11/12 `"SQ *JOE'S PIZZA, INC"` |
 | Mixed case and non-ASCII merchants | chase `Blue Bottle Coffee`, `CAFÉ LUNA` |

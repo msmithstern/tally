@@ -1,0 +1,15 @@
+#lang tally
+
+// Run-time error: a savings account cannot go below 0. Here a withdrawal
+// comes before the deposit that funds it, a sign of missing data (or of
+// an opening balance that was not declared).
+
+account checking: checking
+account savings: savings
+
+transactions moves into savings:
+  txn(date: "2026-11-02", merchant: "Withdrawal to CHECKING", amount: 500.00)
+  txn(date: "2026-11-03", merchant: "Deposit from CHECKING", amount: -300.00)
+
+transfer moves:
+  when: account == savings

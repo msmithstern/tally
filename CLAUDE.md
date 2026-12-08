@@ -412,7 +412,7 @@ Error messages use domain terms and point to the source location, e.g. "rules `g
 8. Limits + warnings
 9. CSV export
 - Then: Lean 4 model of the core (see below): theorems 1–2 required, 3 optional. Timebox ~3 hours.
-10. Demo programs and synthetic data for the video
+10. Demo programs and synthetic data for the video (done 2026-12-07: `examples/`, one per template chapter + overview, target times in `examples/README.md`; expectations in `tests/examples/`, an example with `X.expected-error` must fail; new data `chase_nov_late.csv`, `riverside_cu_nov.csv`)
 
 ### Lean model (after stage 9; `lean/`, no Mathlib)
 A small model of the core: transactions (amounts as `Int` cents), predicates and their evaluation, categorization, splits/settles and effective amount, and (optionally) dedup. Show the user the theorem statements (and the model definitions they depend on) BEFORE writing proofs.

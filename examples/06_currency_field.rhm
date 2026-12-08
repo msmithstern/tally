@@ -1,0 +1,9 @@
+#lang tally
+
+// Chapter: Exclusions, part 2. Transactions have a fixed record (date,
+// merchant, amount, memo, id); `currency` is not one of its fields.
+
+account chase_card: credit
+
+transactions trip into chase_card:
+  txn(date: "2026-11-12", merchant: "CAFE DE FLORE PARIS", amount: 12.00, currency: "EUR")

@@ -1,0 +1,4 @@
+date,account,merchant,memo,id,amount,effective,status
+2026-11-03,credit_union,CITY GYM,monthly membership,RCU-1001,45.00,45.00,uncategorized
+2026-11-16,credit_union,CVS PHARMACY,,RCU-1002,12.49,12.49,Health
+2026-11-20,credit_union,CVS PHARMACY,returned item,RCU-1003,-4.00,-4.00,Health

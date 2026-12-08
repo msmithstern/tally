@@ -1,0 +1,23 @@
+#lang tally
+
+// Chapter: Semantic Properties (~25 s), part 1. The approved proposal's
+// own example: Trader Joe's as Groceries, and again as Shopping. A
+// transaction cannot be in two categories, so the rules may not overlap.
+// Z3 checks every pair of rules at compile time; `raco make` fails and
+// shows a transaction both rules match. The fix: 04_overlap_fixed.rhm.
+
+account chase_card: credit
+
+category Groceries
+category Shopping
+
+transactions purchases into chase_card:
+  txn(date: "2026-10-10", merchant: "Trader Joe's", amount: 100.00, memo: "weekly groceries")
+
+rule groceries:
+  when: merchant == "Trader Joe's"
+  then: Groceries
+
+rule shopping:
+  when: merchant == "Trader Joe's"
+  then: Shopping

@@ -1,0 +1,9 @@
+Tally program: 1 account, 0 people, 1 category
+Ledger: 3 transactions (date, account, amount, effective amount, status, merchant | memo)
+2026-11-03  credit_union      45.00      45.00  -       CITY GYM | monthly membership
+2026-11-16  credit_union      12.49      12.49  Health  CVS PHARMACY
+2026-11-20  credit_union      -4.00      -4.00  Health  CVS PHARMACY | returned item
+Report monthly: spending by category per month
+period   Health  Uncategorized  Spending  Income     Net
+2026-11    8.49          45.00     53.49    0.00  -53.49
+Total: Income 0.00, Spending 53.49 (Health 8.49, Uncategorized 45.00), Net -53.49; 0 unlinked inflows not counted; 0 limit warnings

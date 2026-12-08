@@ -1,0 +1,13 @@
+#lang tally
+
+// Static error: a typo in a rule's category is caught at compile time.
+
+account chase_card: credit
+
+category Groceries
+
+load "../../data/synthetic/chase_nov.csv" using chase into chase_card
+
+rule groceries:
+  when: merchant starts_with "TRADER JOE"
+  then: Grocery

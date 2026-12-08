@@ -1,0 +1,1 @@
+examples/07_human_factors_naive.rhm:24:5: rule `groceries` (line 20) and rule `friends` both match a transaction with merchant "WHOLEFDS", amount 0.01, account venmo_wallet; a transaction may match at most one rule

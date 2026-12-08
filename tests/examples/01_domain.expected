@@ -1,0 +1,16 @@
+Tally program: 1 account, 0 people, 4 categories
+Ledger: 10 transactions (date, account, amount, effective amount, status, merchant | memo)
+2026-11-02  chase_card       9.80       9.80  Dining     CAFÉ LUNA
+2026-11-05  chase_card       6.45       6.45  Dining     Blue Bottle Coffee
+2026-11-08  chase_card      17.40      17.40  Travel     UBER *TRIP | airport ride
+2026-11-10  chase_card      24.99      24.99  Shopping   AMAZON MKTPL*XY98ZW
+2026-11-12  chase_card      22.10      22.10  Dining     SQ *JOE'S PIZZA, INC
+2026-11-15  chase_card      38.75      38.75  Groceries  WHOLEFDS PVD 10234
+2026-11-18  chase_card      45.00      45.00  Transfer   VENMO *JORDAN KIM
+2026-11-22  chase_card    -850.00    -850.00  Transfer   Payment Thank You-Mobile
+2026-11-25  chase_card     100.00     100.00  Dining     AL FORNO
+2026-11-28  chase_card      54.20      54.20  Groceries  TRADER JOE'S #552
+Report monthly: spending by category per month
+period   Dining  Groceries  Shopping  Travel  Uncategorized  Spending  Income      Net
+2026-11  138.35      92.95     24.99   17.40           0.00    273.69    0.00  -273.69
+Total: Income 0.00, Spending 273.69 (Dining 138.35, Groceries 92.95, Shopping 24.99, Travel 17.40), Net -273.69; 0 unlinked inflows not counted; 0 limit warnings

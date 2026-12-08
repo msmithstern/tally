@@ -1,0 +1,25 @@
+#lang tally
+
+// Chapter: Semantic Properties, part 2. The fixed version: the rules
+// split Trader Joe's by memo, so no transaction can match both. (The Lean
+// model proves that, with no overlapping rules, every transaction gets at
+// most one category: `make lean`.)
+
+account chase_card: credit
+
+category Groceries
+category Shopping
+
+transactions purchases into chase_card:
+  txn(date: "2026-10-10", merchant: "Trader Joe's", amount: 100.00, memo: "weekly groceries")
+  txn(date: "2026-10-10", merchant: "Trader Joe's", amount: 12.99, memo: "flowers")
+
+rule groceries:
+  when: merchant == "Trader Joe's" && !(memo contains "flowers")
+  then: Groceries
+
+rule shopping:
+  when: merchant == "Trader Joe's" && memo contains "flowers"
+  then: Shopping
+
+report monthly: spending by category per month

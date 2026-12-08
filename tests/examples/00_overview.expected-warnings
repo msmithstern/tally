@@ -1,0 +1,4 @@
+warning: ../data/synthetic/venmo_nov.csv:10: unlinked inflow: 12.00 from JORDAN KIM on 2026-11-27
+warning: examples/00_overview.rhm:21:9: spending in category `Shopping` is negative in 2026-12: -24.99 (refunds exceed purchases)
+warning: examples/00_overview.rhm:133:6: limit Dining <= 90.00 per month: 2026-11 has 95.25, over by 5.25
+warning: examples/00_overview.rhm:134:6: limit Net >= 0.00 per month: 2026-12 has -41.99, short by 41.99 (partial: data through 2026-12-04)

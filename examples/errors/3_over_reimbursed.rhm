@@ -1,0 +1,27 @@
+#lang tally
+
+// Run-time error: over-reimbursement. Alex's share of dinner is 30.00,
+// but Alex paid back 25.00 and then 15.00. The second payment pays more
+// than remains of the share. (If Alex really overpaid, mark the settle
+// `overpaid` and the extra becomes income.)
+
+account chase_card: credit
+account venmo_wallet: checking
+
+person Alex
+
+category Dining
+
+load "../../data/synthetic/chase_nov.csv" using chase into chase_card
+load "../../data/synthetic/venmo_nov.csv" using venmo into venmo_wallet
+
+rule dining:
+  when: account == chase_card && merchant == "AL FORNO"
+  then: Dining
+
+split dinner:
+  charge: account == chase_card && merchant == "AL FORNO"
+  share Alex: 30.00
+
+settle dinner.Alex: memo == "dinner pt 1"
+settle dinner.Alex: memo == "dinner pt 2"

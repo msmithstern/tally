@@ -1,0 +1,138 @@
+#lang tally
+
+// Overview (~40 s): one month of a full budget. Five accounts at four
+// banks (one through this program's own format), overlapping exports,
+// rules, transfers between own accounts, split dinners paid back by
+// Venmo, reports per month, per paycheck and per account, limits, and CSV
+// exports. Every number is derived; the bank files are never changed.
+
+account chase_card: credit
+account checking: checking
+account savings: savings opening 5000.00
+account venmo_wallet: checking
+account credit_union: checking
+
+person Sam
+person Alex
+person Taylor
+
+category Groceries
+category Dining
+category Shopping
+category Travel
+category Friends
+category Health
+category Bills
+category Rent
+category Pay: income
+
+format riverside:
+  date: column "Posted Date" as "MM/DD/YYYY"
+  merchant: column "Payee"
+  amount: column "Amount" negated
+  memo: column "Notes"
+  id: column "Ref"
+
+load "../data/synthetic/chase_nov.csv" using chase into chase_card
+load "../data/synthetic/chase_nov_late.csv" using chase into chase_card
+load "../data/synthetic/chase_dec.csv" using chase into chase_card
+load "../data/synthetic/cap1_nov.csv" using capital_one:
+  "4821" into checking
+  "7350" into savings
+load "../data/synthetic/venmo_nov.csv" using venmo into venmo_wallet
+load "../data/synthetic/riverside_cu_nov.csv" using riverside into credit_union
+
+transactions lunch into chase_card:
+  txn(date: "2026-11-20", merchant: "NOODLE BAR", amount: 45.00)
+transactions taylor into venmo_wallet:
+  txn(date: "2026-11-30", merchant: "Taylor Ng", amount: -30.00, memo: "lunch + cab", id: "4150000000000000001")
+
+dedup chase_card by [date, merchant, amount]
+
+// Categories.
+rule groceries:
+  when: account == chase_card && (merchant starts_with "TRADER JOE" || merchant starts_with "WHOLEFDS")
+  then: Groceries
+
+rule dining:
+  when: account == chase_card && (merchant == "AL FORNO" || merchant == "NOODLE BAR" || merchant starts_with "SQ *" || merchant starts_with "CAFÉ" || merchant starts_with "BLUE BOTTLE" || merchant starts_with "STARBUCKS")
+  then: Dining
+
+rule shopping:
+  when: account == chase_card && merchant starts_with "AMAZON"
+  then: Shopping
+
+rule travel:
+  when: account == chase_card && merchant starts_with "UBER"
+  then: Travel
+
+rule friends:
+  when: account == venmo_wallet && amount > 0.00
+  then: Friends
+
+rule health:
+  when: account == credit_union && (merchant starts_with "CVS" || merchant starts_with "CITY GYM")
+  then: Health
+
+rule bills:
+  when: account == checking && merchant starts_with "WITHDRAWAL FROM NATIONAL GRID"
+  then: Bills
+
+rule rent:
+  when: account == checking && merchant starts_with "WITHDRAWAL FROM PVD PROPERTY MGMT"
+  then: Rent
+
+rule pay:
+  when: (account == checking && merchant starts_with "DEPOSIT FROM ACME CORP PAYROLL") || (account == savings && merchant starts_with "MONTHLY INTEREST PAID")
+  then: Pay
+
+// Money moving between my own accounts is never spending.
+transfer card_payment:
+  when: account == checking && merchant starts_with "WITHDRAWAL FROM CHASE CREDIT CRD"
+
+transfer venmo_from_card:
+  when: account == chase_card && merchant starts_with "VENMO *"
+
+transfer venmo_from_checking:
+  when: account == checking && merchant starts_with "WITHDRAWAL FROM VENMO PAYMENT"
+
+transfer venmo_cashout:
+  when: account == checking && merchant starts_with "DEPOSIT FROM VENMO CASHOUT"
+
+transfer savings_moves:
+  when: (account == checking && merchant starts_with "WITHDRAWAL TO SAVINGS") || (account == savings && merchant starts_with "DEPOSIT FROM CHECKING")
+
+// Shared meals and who paid back.
+split dinner:
+  charge: account == chase_card && date == "2026-11-25" && merchant == "AL FORNO"
+  share Sam: 40.00
+  share Alex: 40.00
+
+settle dinner.Sam: id == "0412398750918273641"
+settle dinner.Alex: memo == "dinner pt 1"
+settle dinner.Alex: memo == "dinner pt 2"
+
+split lunch:
+  charge: merchant == "NOODLE BAR"
+  share Taylor: 20.00
+  share Sam: 15.00
+
+split cab:
+  charge: merchant starts_with "UBER"
+  share Taylor: 10.00
+
+settle lunch.Taylor: id == "4150000000000000001" for 20.00
+settle cab.Taylor: id == "4150000000000000001" for 10.00
+
+period paycheck: every 2 weeks from "2026-11-14"
+
+report monthly: spending by category per month
+report paychecks: spending by category per paycheck
+report by_account: accounts [chase_card, checking, savings, venmo_wallet, credit_union]
+
+limit Dining <= 90.00 per month
+limit Net >= 0.00 per month
+
+export ledger to "out/ledger.csv"
+export report monthly to "out/monthly.csv"
+export warnings to "out/warnings.csv"

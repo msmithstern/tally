@@ -1,0 +1,1 @@
+examples/errors/3_over_reimbursed.rhm:27:7: the settles on `dinner.Alex` add up to more than the share (30.00): the transaction at ../../data/synthetic/venmo_nov.csv:12 (2026-11-30, Alex Kim, -15.00) pays 15.00 when 5.00 remains; mark it `settle dinner.Alex overpaid:` if the extra is a real overpayment

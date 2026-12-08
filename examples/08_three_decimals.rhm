@@ -1,0 +1,9 @@
+#lang tally
+
+// Chapter: Notations, part 2. Amounts are exact cents: a third decimal
+// place is rejected at compile time.
+
+account chase_card: credit
+
+transactions receipts into chase_card:
+  txn(date: "2026-11-28", merchant: "TRADER JOE'S #552", amount: 54.201)
