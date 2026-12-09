@@ -7,3 +7,5 @@ compiled/
 !tests/programs/pass/*.files/out/
 lean/.lake/
 !tests/examples/*.files/out/
+.DS_Store
+*~

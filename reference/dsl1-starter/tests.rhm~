@@ -1,3 +1,0 @@
-#lang pricing/check
-
-import: "rules.rhm" as shop
